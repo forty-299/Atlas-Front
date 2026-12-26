@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101b29">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Atlas Front • Campaign | Forty Studios</title>
+<link rel="icon" href="forty.png">
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<canvas id="map" aria-label="World battle map. Tap a blue city to select it, then tap a red city to attack. Drag to move."></canvas>
+<div class="edge"></div>
+<header>
+<div class="surface logoBar">
+<button id="menu" aria-label="Game menu" title="Game menu" data-icon="menu"></button>
+<div class="brand"><img src="forty.png" alt=""><div><h1>ATLAS <em>FRONT</em></h1><small>FORTY STUDIOS</small></div></div>
+</div>
+<button id="match" class="surface" title="Choose countries" aria-label="Choose countries and difficulty">
+<span class="teams"><span id="leftTeam"></span><span class="vs">VS</span><span id="rightTeam"></span></span>
+<span class="meter"><span id="percent"></span></span>
+</button>
+<div class="surface time">
+<span id="timer">00:00</span>
+<button id="speed" title="Change game speed">1×</button>
+<button id="play" title="Start battle" aria-label="Start battle" data-icon="play"></button>
+</div>
+</header>
+<div class="surface wealth"><b>Troops</b><small id="rate"></small><span class="sep"></span><i data-icon="city"></i><b id="count"></b></div>
+<button id="industry" class="surface" aria-label="Upgrade industry"><svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M2 21V9l6 3V9l6 3V9l3 2V3h4l1 18H2zm3-6v3h3v-3zm5 0v3h3v-3zm5 0v3h3v-3z"/></svg><span>Industry</span></button>
+<button id="new" class="surface" title="Select a matchup" data-icon="globe"><span>New battle</span></button>
+<div id="tools" class="surface">
+<button id="plus" data-icon="plus" aria-label="Zoom in" title="Zoom in"></button>
+<button id="minus" data-icon="minus" aria-label="Zoom out" title="Zoom out"></button>
+<button id="focus" data-icon="focus" aria-label="Center battle" title="Center battle"></button>
+<button id="world" data-icon="globe" aria-label="World view" title="World view"></button>
+</div>
+<div class="bottom">
+<div id="brief" role="status"></div>
+<div class="surface dock">
+<div class="selection">
+<div class="selected"><i data-icon="pin"></i><div><b id="selected"></b><span id="garrison"></span></div></div>
+<div class="amount"><div class="amountInfo"><label for="portion" id="send">SEND</label><b id="part"></b></div>
+<input type="range" id="portion" name="portion" min="10" max="100" step="5" value="65" aria-label="Percentage of troops"></div>
+</div>
+<div class="commands">
+<button data-command="army" data-icon="army" title="Army · march or airlift"><b>Army</b><small id="armyCount"></small></button>
+<button data-command="navy" data-icon="navy" title="Fleet · port to port, +12 assault"><b>Fleet</b><small>Free</small></button>
+<button data-command="air" data-icon="air" title="Airstrike · damage defenses"><b>Airstrike</b><small id="airCost">Free</small></button>
+<button data-command="recruit" data-icon="recruit" title="Recruit 30 troops"><b>Recruit</b><small>+30</small></button>
+<button data-command="fort" data-icon="fort" title="Build a fort with 30 defense"><b>Fortify</b><small>+30</small></button>
+</div>
+</div>
+</div>
+<button id="campaignMode" class="surface">World conquest</button>
+<button id="help" class="surface" aria-label="How to play" title="How to play" data-icon="help"></button>
+<div class="shade" id="shade" hidden><section class="surface popup" role="dialog" aria-modal="true" aria-labelledby="title">
+<div class="pophead"><div><small>FORTY STUDIOS &nbsp; / &nbsp; ATLAS FRONT</small><h2 id="title"></h2></div>
+<button id="close" data-icon="close" aria-label="Close"></button></div><div id="body"></div></section></div>
+<script src="atlas.js"></script><script src="war.js"></script><script src="map.js"></script><script src="ui.js"></script>
+</body></html>

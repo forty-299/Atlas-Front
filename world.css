@@ -1,0 +1,119 @@
+#worldMode{position:absolute;left:50%;transform:translateX(-50%);font:700 23px Barlow,Arial;letter-spacing:1.4px;text-transform:uppercase;gap:11px}
+#worldMode>svg,#wars svg{color:var(--gold)}
+#worldMode i svg{width:15px;color:var(--dull)}
+#wars{gap:9px;margin-right:9px;padding:0 14px;background:#223448;border:1px solid var(--line)}
+#wars b{padding:3px 6px;border-radius:4px;font-size:13px;background:#0e1a26}
+#play{min-width:40px!important;margin-right:6px;background:#24394d;color:var(--gold)}
+#play svg{fill:currentColor;stroke:none}
+#time{padding-left:1px}
+#find{font-weight:400;gap:10px;color:#c8d8e5;font-size:14px;padding:0 18px}
+#find svg{width:17px;color:#fff}
+#nav{top:45%}
+#map{cursor:grab}
+#hoverName{position:absolute;pointer-events:none;background:#071324e8;color:#fff;padding:7px 10px;border-radius:6px;border:1px solid #fff3;font-size:13px}
+#desk{width:min(744px,calc(100% - var(--pad)*2));padding-inline:15px;padding-bottom:15px}
+#strip{min-height:49px}
+#hint{padding:0}
+#picks,.selections,.sideTabs,#orders{display:flex;align-items:center}
+#picks{flex:1;gap:4px;min-width:0}
+#picks button:not(#swap){flex:1;display:flex;justify-content:flex-start;text-align:left;gap:12px;border:1px solid var(--line);border-left:3px solid var(--team);background:linear-gradient(90deg,var(--bg),#253345);height:66px;min-width:0;padding:0 15px}
+#team0,#army0{--team:#79c4ff;--bg:#204974}
+#team1,#army1{--team:#ff858b;--bg:#693241}
+#picks button.picking:not(#swap),.sideTabs button.active{border-color:var(--team);box-shadow:inset 0 0 10px #fff1}
+#picks button .flag,.sideTabs .flag,#searchList .flag{width:33px;height:22px;border-radius:2px;stroke:none}
+#picks button small{display:block;color:var(--team);font:700 11px Inter,Arial;letter-spacing:1.6px;text-transform:uppercase}
+#picks button strong{display:block;font:700 20px Barlow,Arial;letter-spacing:.25px;margin-top:3px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#picks button>div,.sideTabs button>div{min-width:0}
+#picks button>i:first-child{width:30px;min-width:30px;height:28px;display:grid;place-items:center;border:1px dashed var(--team);border-radius:4px;color:var(--team);opacity:.92}
+#picks button i:last-child{margin-left:auto;color:#bfd2e0}
+#picks i:last-child svg{width:15px}
+#swap{padding:0;color:var(--dull);min-width:35px}
+#swap svg{width:20px}
+.selections{gap:14px}
+#begin{width:166px;min-height:54px;letter-spacing:.6px;gap:9px}
+#begin svg{fill:none;stroke:currentColor;stroke-width:2}
+#begin:disabled{opacity:.78}
+#clear{min-width:34px}
+#desk.battle{width:min(826px,calc(100% - var(--pad)*2));padding:10px 12px 12px}
+.sideTabs{gap:14px}
+.sideTabs button{min-width:0;gap:10px}
+.sideTabs button:not(#newWar){background:linear-gradient(90deg,var(--bg),#223449);padding:4px 11px;border:1px solid #c2d2ec33;flex:1;justify-content:flex-start;white-space:nowrap;color:#dee9f3}
+.sideTabs button.active:not(#newWar){border-color:var(--team);color:#fff}
+.sideTabs button>div{display:flex;align-items:center;flex:1;gap:8px}
+.sideTabs b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 19px Barlow}
+.sideTabs small{margin-left:auto;color:var(--team);font-size:12px}
+.sideTabs strong{font:italic 700 15px Barlow;color:#b8cadd}
+#newWar{background:#31465b;border:1px solid var(--line);gap:4px}
+#orders{font-size:13px;min-height:38px;justify-content:space-between;gap:8px;color:#c9dae9}
+#orders b{color:var(--gold);white-space:nowrap}
+#types button{min-height:63px}
+#types .unit{height:28px}
+#dialog #filter{font:16px Inter,Arial;color:white;user-select:text;-webkit-user-select:text;min-height:46px;width:100%;border:1px solid #9fb2c14d;background:#0f1f31;border-radius:8px;padding:0 12px}
+#searchList{display:grid;gap:5px;max-height:min(46dvh,460px);overflow-y:auto}
+#searchList button,.warLink{justify-content:flex-start;text-align:left}
+#searchList button small,.warLink small{margin-left:auto}
+#dialog .warLink{gap:6px;padding:8px 10px}
+#dialog .warLink b{font-size:13px}
+#dialog .report{font-size:14px}
+#dialog small.label{font-weight:700;text-transform:uppercase;color:var(--gold);letter-spacing:1.15px}
+#toast{z-index:1}
+#shade{z-index:2}
+@media(max-width:870px){
+  .brand img{display:block;width:32px}#wars{padding:0 9px;margin-right:0}#desk{width:min(700px,calc(100% - var(--pad)*2))}
+  #types .unit{width:46px}#types button{font-size:12px}
+  #picks button:not(#swap){padding-inline:9px;gap:7px}#begin{width:130px}
+}
+@media(max-width:680px){
+  #desk{max-width:492px;padding:0 9px 9px}#strip{min-height:46px}#begin{width:100%;min-height:44px}
+  #worldMode{font-size:19px;gap:7px;padding:0 4px}#worldMode>svg{width:18px}
+  #wars{padding:0 8px;gap:4px;min-height:37px}#wars span,#settings{display:none}
+  #wars b{font-size:12px}#wars svg{width:16px}
+  #find{padding:0 10px;font-size:13px;gap:7px}
+  #picks{width:100%;gap:2px}#picks button strong{font-size:17px;margin-top:2px}
+  #picks button small{font-size:10px;letter-spacing:1px}
+  #picks button:not(#swap){padding:0 8px;height:55px;border-left-width:2px}
+  #picks button>i:first-child{width:23px;min-width:23px;height:21px}#picks button>i:last-child{display:none}
+  #picks button .flag{width:25px;height:17px}#picks button .emoji{font-size:20px}
+  .selections{flex-direction:column;gap:9px}#swap{min-width:30px}#swap svg{width:17px}
+  #nav{top:42%}#nav button{min-height:36px}
+  #signature{bottom:calc(var(--bottom) + 175px)}
+  #desk.battle{padding:7px}#fight .sideTabs{gap:5px}#fight .sideTabs button{gap:6px;padding:4px 6px}
+  #army0 .flag,#army1 .flag{width:23px;height:16px}#fight .sideTabs button>div{display:block;text-align:left}
+  .sideTabs b{display:block;font-size:16px}#fight .sideTabs small{font-size:10px}#newWar{font-size:12px}#newWar svg{width:14px}
+  #orders{font-size:12px;min-height:36px}#types{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  #types button{font-size:11px;min-height:48px;padding:2px 0;gap:2px}#types button:last-child{grid-column:span 2;flex-direction:row;gap:6px}
+  #types button .unit{height:23px;width:40px}body.active #signature{bottom:calc(var(--bottom) + 210px)}
+  #time button{min-width:28px}#play{min-width:32px!important;margin:0}
+  #clock{margin-left:7px}#hint{font-size:12px}#message{line-height:1.3}
+}
+@media(max-width:390px){#find span,.brand img{display:none}#find{padding:0}#worldMode{font-size:18px}.tools button{font-size:12px;gap:4px}#orders{font-size:11px}#newWar svg{display:none}#desk .tools{flex-shrink:0}}
+@media(max-height:530px) and (min-width:540px){
+  #desk{padding:0 7px 7px}#strip{min-height:34px}
+  .selections{flex-direction:row;gap:8px}#picks button:not(#swap){height:46px}
+  #begin{min-height:42px;width:130px}
+  #desk.battle{padding:5px}#types{display:flex}#types button{min-height:40px;gap:0;font-size:11px}
+  #types .unit{height:22px}#orders{min-height:23px}.sideTabs button{min-height:31px}
+  #nav{top:46%}#nav button{min-height:30px}#matchbar button,#time button{min-height:32px}#signature,#scale{display:none}
+}
+@media(max-width:680px) and (min-height:531px){
+  body:not(.active) #nav{top:auto;bottom:calc(var(--bottom) + 174px);left:50%;right:auto;transform:translateX(-50%);flex-direction:row;gap:0}
+  body:not(.active) #nav button{min-width:42px;min-height:40px}
+  body:not(.active) #nav button+button{border-top:0;border-left:1px solid #bed9ed1f}
+  #fight .sideTabs small{display:block;font-size:clamp(8px,2.38vw,11px);letter-spacing:-.15px}
+  #fight .sideTabs button>div{overflow:hidden}
+  #signature{bottom:calc(var(--bottom) + 181px)}
+}
+@media(max-width:370px){
+  #fight .sideTabs small{font-size:8.5px}
+  #fight .sideTabs button:not(#newWar){padding-inline:4px;gap:3px}
+  #fight .sideTabs .flag,#fight .sideTabs .emoji{display:none}
+}
+
+/* Full Forty Studios mark, kept below the top-left controls. */
+#signature,body.active #signature{display:flex;left:var(--pad);top:calc(var(--top) + var(--header) + 77px);bottom:auto;width:104px;height:104px;opacity:.59;pointer-events:none;z-index:0}
+#signature img{width:104px;height:104px;object-fit:contain;border-radius:0;animation:fortySpin 60s linear infinite}
+#signature span{display:none}
+@keyframes fortySpin{to{transform:rotate(360deg)}}
+@media(max-width:680px){#signature,body.active #signature{top:calc(var(--top) + var(--header) + 58px);width:70px;height:70px}#signature img{width:70px;height:70px}}
+@media(max-height:530px){#signature,body.active #signature{top:calc(var(--top) + var(--header) + 51px);width:54px;height:54px}#signature img{width:54px;height:54px}}
+@media(prefers-reduced-motion:reduce){#signature img{animation:none}}

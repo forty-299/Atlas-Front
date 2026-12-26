@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#101c2a">
+<title>World Map • Atlas Front | Forty Studios</title>
+<link rel="icon" href="forty.png"><link rel="apple-touch-icon" href="forty.png">
+<link rel="stylesheet" href="front.css"><link rel="stylesheet" href="world.css"></head>
+<body>
+<canvas id="map" aria-label="World map. Tap two countries to start a war. Drag to pan and pinch or scroll to zoom."></canvas><div class="vignette"></div>
+<header id="head">
+<div class="brand"><button id="back" data-i="menu" aria-label="Game menu" title="Game menu"></button><img src="icon.svg" alt=""><div>ATLAS <b>FRONT</b><small>FORTY STUDIOS</small></div></div>
+<button id="worldMode" data-i="world" aria-label="Game modes">World map<i data-i="down"></i></button>
+<div class="pair"><button id="wars" data-i="battle" title="Wars and history" aria-label="Wars and history"><span>Wars</span> <b id="warCount">0</b></button><button id="settings" data-i="cog" aria-label="Settings" title="Settings"></button></div>
+</header>
+<div id="matchbar"><button id="find" class="plate" aria-label="Find country"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><span>Find country</span></button><button id="help" class="plate" data-i="help" title="How to play" aria-label="How to play"></button></div>
+<div id="time" class="plate">
+  <button id="play" aria-label="Play"></button><output id="clock">00:00</output><span></span>
+  <button id="slower" data-i="minus" aria-label="Slower"></button><button id="rate" aria-label="Change speed">1×</button><button id="faster" data-i="plus" aria-label="Faster"></button>
+</div>
+<nav class="plate" id="nav">
+<button id="home" data-i="world" aria-label="Full world" title="Full world"></button>
+<button id="plus" data-i="plus" aria-label="Zoom in" title="Zoom in"></button>
+<button id="minus" data-i="minus" aria-label="Zoom out" title="Zoom out"></button>
+<button id="focus" data-i="focus" aria-label="Focus selection" title="Focus selection"></button>
+<button id="layers" data-i="layers" aria-label="Map layers" title="Map layers"></button>
+</nav>
+<div id="signature"><img src="forty.png" alt="Forty Studios"><span>FORTY STUDIOS</span></div>
+<div id="scale"><span></span><b></b></div>
+<div id="desk" class="plate">
+<div id="setup">
+<div id="strip"><div id="hint"><i data-i="pin"></i><span id="message"></span></div>
+<div class="tools"><button id="shuffle" title="Random countries"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.1M16 16h.1M8 16h.1M16 8h.1M12 12h.1" stroke-width="3"/></svg> Random</button><button id="clear" data-i="reset" aria-label="Clear selection" title="Clear selection"></button></div></div>
+<div class="selections"><div id="picks"><button id="team0" aria-label="Choose attacker"></button><button id="swap" title="Swap sides" aria-label="Swap sides"><svg viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg></button><button id="team1" aria-label="Choose defender"></button></div><button id="begin" data-i="battle">Start war</button></div>
+</div>
+<div id="fight" hidden>
+<div class="sideTabs"><button id="army0"></button><strong>VS</strong><button id="army1"></button><button id="newWar" data-i="plus">New war</button></div>
+<div id="orders"></div><div id="types"></div></div>
+</div>
+<div id="hoverName" hidden></div><div id="toast" role="status" hidden></div>
+<div id="shade" hidden><section class="plate" role="dialog" aria-modal="true" aria-labelledby="title">
+<div class="line title"><div><small>FORTY STUDIOS &nbsp; / &nbsp; ATLAS FRONT</small><h2 id="title"></h2></div><button id="close" aria-label="Close" data-i="close"></button></div><div id="dialog"></div></section></div>
+<script src="atlas.js"></script><script src="regions.js"></script><script src="war.js"></script><script src="operations.js"></script><script src="front.js"></script><script src="art.js"></script><script src="borders.js"></script><script src="globe.js"></script><script src="world-view.js"></script><script src="world-ui.js"></script>
+</body></html>
