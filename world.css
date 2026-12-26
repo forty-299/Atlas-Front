@@ -176,3 +176,13 @@
 #dialog .countrySummary .flag{width:42px;height:28px}
 #dialog .countrySummary small{display:block;color:#acc3d5;font-size:12px;margin-top:4px}
 #dialog #moneyValue{width:100%;padding:8px 12px;min-height:42px;border:1px solid #587486;border-radius:6px;background:#0f1f31;color:white;font-size:16px;font-family:Inter,Arial;user-select:text;-webkit-user-select:text}
+/* The political map is now the default workspace, not a two-team setup panel.
+   A compact prompt appears only while choosing a target or placing an order. */
+#mapPrompt{position:absolute;bottom:calc(var(--bottom) + 18px);left:50%;transform:translateX(-50%);z-index:1;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 2*var(--pad));padding:9px 12px;color:#e7edf3;border:1px solid #527183;box-shadow:0 4px 22px #06122099}
+#mapPrompt span{font-size:14px;line-height:1.3}
+#mapPrompt button{padding:0 10px;min-height:34px;background:#2a4359;border:1px solid #718c9d;border-radius:6px;font-size:12px;white-space:nowrap}
+#mapPrompt #promptCancel{background:#263746}
+body:not(.active) #nav{top:45%;bottom:auto;left:auto;right:var(--pad);transform:none;flex-direction:column}
+body:not(.active) #nav button+button{border-left:0;border-top:1px solid #bed9ed1f}
+body:not(.active) #signature{top:auto;bottom:calc(var(--bottom) + 18px);left:var(--pad)}
+@media(max-width:680px){#mapPrompt{gap:5px;padding:7px;max-width:calc(100% - 2*var(--pad));width:max-content}#mapPrompt span{font-size:12px}#mapPrompt button{min-height:32px;padding:0 7px;font-size:11px}body:not(.active) #nav{top:42%}}

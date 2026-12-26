@@ -34,10 +34,13 @@ function initGeometry(){
 function placeWorld(g){
   g.translate(cx,cy);g.scale(view.k,view.k);g.translate(-view.x,-view.y);
 }
+function mapBottom(){
+  const desk=document.getElementById('desk');return desk.hidden?H-16:desk.getBoundingClientRect().top;
+}
 function refreshArea(){
   cx=W/2;
   const top=document.getElementById('head').getBoundingClientRect().bottom;
-  const end=document.getElementById('desk').getBoundingClientRect().top;
+  const end=mapBottom();
   cy=(top+end)/2;
   fitZoom=Math.max(.4,Math.min((W-10)/364,(end-top-10)/181));
 }
@@ -65,7 +68,7 @@ function zoom(f,x=cx,y=cy,u=x,v=y){
 function frameBox(a,b,c,d){
   refreshArea();
   const high=document.getElementById('head').getBoundingClientRect().bottom+(H<520?28:53);
-  const tall=Math.max(75,document.getElementById('desk').getBoundingClientRect().top-high-15);
+  const tall=Math.max(75,mapBottom()-high-15);
   const k=Math.min((W-(W<600?60:118))/Math.max(.15,c-a),tall/Math.max(.12,d-b))*.92;
   view={x:(a+c)/2,y:(b+d)/2-(high+tall/2-cy)/Math.min(k,1500),k};
   boundView();

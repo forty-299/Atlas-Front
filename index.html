@@ -26,12 +26,12 @@
 </nav>
 <div id="signature"><img src="forty.png" alt="Forty Studios"><span>FORTY STUDIOS</span></div>
 <div id="scale"><span></span><b></b></div>
-<div id="desk" class="plate">
-<div id="setup">
-<div id="strip"><div id="hint"><i data-i="pin"></i><span id="message"></span></div>
-<div class="tools"><button id="shuffle" title="Random countries"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.1M16 16h.1M8 16h.1M16 8h.1M12 12h.1" stroke-width="3"/></svg> Random</button><button id="clear" data-i="reset" aria-label="Clear selection" title="Clear selection"></button></div></div>
-<div class="selections"><div id="picks"><button id="team0" aria-label="Choose first country"></button><button id="swap" title="Swap sides" aria-label="Swap sides"><svg viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg></button><button id="team1" aria-label="Choose second country"></button></div></div><div id="diplomacyActions"><span id="relationStatus" role="status">Select two countries</span><button id="forces" title="Standing forces">Forces</button><button id="ally">Form alliance</button><button id="viewWar" hidden>Observe war</button><button id="begin" data-i="battle">Declare war</button></div>
+<div id="mapPrompt" class="plate" hidden>
+  <span id="promptText" role="status"></span>
+  <button id="promptSearch" aria-label="Search for target country" hidden>Find country</button>
+  <button id="promptCancel" aria-label="Cancel map action">Cancel</button>
 </div>
+<div id="desk" class="plate" hidden>
 <div id="fight" hidden>
 <div class="sideTabs"><button id="army0"></button><strong>VS</strong><button id="army1"></button><button id="newWar" data-i="plus">Diplomacy</button></div>
 <div id="orders"></div><div id="observerActions"><button id="peaceNow">Make peace</button><button id="intervene">Intervene</button></div><div id="types" hidden></div></div>

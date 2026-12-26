@@ -22,7 +22,7 @@ function load(){
   try{
     let data=JSON.parse(localStorage.getItem(WORLD_SAVE));if(!data)return false;
     world=unpackWorld(data.world);playing=false;settings={...settings,...data.settings};delete settings.quickStart;speed=data.speed;focus=data.focus;team=data.team;tool=data.tool;
-    next=data.next;picks=(data.picks||[null,null]).map(k=>k?owner(k):null);if(picks[0]&&picks[0]===picks[1])picks[1]=null;
+    next=data.next;picks=(data.picks||[null,null]).map(k=>k?owner(k):null);picks[1]=null;
     if(data.global)return false;
     view=data.view;return true;
   }catch{world=freshWorld();focus=0;picks=[null,null];return false}
@@ -42,12 +42,6 @@ document.addEventListener('click',e=>{if(e.target.closest('button'))beep()});
 function notify(message){
   clearTimeout(toastId);$('toast').textContent=message;$('toast').hidden=false;
   toastId=setTimeout(()=>$('toast').hidden=true,2600);
-}
-function drawChoice(i){
-  const k=picks[i],el=$('team'+i),saved=k?savedCounts(world,k):null;
-  el.title=saved?saved[0]+' saved bases · '+saved[1]+' saved troops':'';
-  el.classList.toggle('picking',next===i);
-  el.innerHTML=(k?flagArt(owner(k)):'<i>'+icon('plus')+'</i>')+'<div><small>'+(i?'Country B':'Country A')+'</small><strong>'+(k?fullName(k):'Select country')+'</strong></div><i>'+icon('down')+'</i>';
 }
 function stats(){
   $('clock').textContent=fmt(world.time);
@@ -69,7 +63,13 @@ function stats(){
 }
 function hud(){
   const s=current();
-  $('setup').hidden=!!s;$('fight').hidden=!s;$('desk').classList.toggle('battle',!!s);document.body.classList.toggle('active',!!s);
+  const hadDesk=!$('desk').hidden;
+  $('desk').hidden=!s;$('fight').hidden=!s;$('desk').classList.toggle('battle',!!s);document.body.classList.toggle('active',!!s);
+  $('mapPrompt').hidden=!!s||(!peaceTool&&!diplomacyTarget);
+  $('promptText').textContent=peaceTool?peaceTool.label+' · tap a map location':diplomacyTarget?name(diplomacyTarget.key)+' · choose '+(diplomacyTarget.kind==='war'?'a country for the declaration':'an alliance partner'):'';
+  $('promptSearch').hidden=!diplomacyTarget;
+  if(W&&hadDesk!==!!s){refreshArea();boundView()}
+
   $('play').innerHTML=icon(playing?'pause':'play');$('play').setAttribute('aria-label',playing?'Pause world':'Play world');
   $('play').disabled=false;$('alliances').classList.toggle('allianceActive',settings.allianceView);
   if(s){
@@ -80,49 +80,19 @@ function hud(){
       el.classList.toggle('active',intervening&&team===i);el.setAttribute('aria-pressed',intervening&&team===i);
     }
     [...$('types').children].forEach((el,i)=>{el.classList.toggle('chosen',i===tool);el.setAttribute('aria-pressed',tool===i)});
-  }else{
-    drawChoice(0);drawChoice(1);
-    const pair=picks.every(Boolean),battle=pair?bilateralWar(world,...picks):null,allied=pair&&allies(world,...picks);
-    $('forces').disabled=!picks[0]||!!warAt(world,picks[0]);
-    $('begin').textContent=battle?'Make peace':'Declare war';
-    $('begin').disabled=!pair||(!battle&&!!canStart(world,...picks));
-    $('begin').title=pair&&!battle?canStart(world,...picks):'';
-    $('ally').textContent=allied?'Leave alliance':'Form alliance';
-    $('ally').disabled=!pair||(!allied&&!!canAlly(world,...picks));
-    $('ally').title=pair&&!allied?canAlly(world,...picks):'';
-    $('viewWar').hidden=!battle;
-    $('relationStatus').textContent=pair?(battle?'At war':allied?'Allied':warAt(world,picks[0])||warAt(world,picks[1])?'Neutral · active war elsewhere':'Neutral / at peace'):'Choose two countries';
-    $('relationStatus').dataset.state=battle?'war':allied?'allied':'neutral';
-    $('clear').disabled=!picks.some(Boolean);
-    $('swap').disabled=!picks.some(Boolean);
-    $('message').textContent=peaceTool?peaceTool.label+' · tap the map':diplomacyTarget?'Choose a country for '+(diplomacyTarget.kind==='war'?'this war':'an alliance'):pair?'Choose a diplomatic action':next?'Select another country':'Observer mode · select a country';
   }
   stats();drawNext=true;
 }
 function choose(k,search=false){
-  if(current()){focus=0;intervening=false}
   if(!powers.includes(k))return;
   k=owner(k);
   if(diplomacyTarget){finishTarget(k);return}
-  if(picks[1-next]&&owner(picks[1-next])===owner(k)){
-    if(picks[1-next]===k){next=1-next;picks[next]=null}
-    else{notify('These territories have the same owner');return}
-  }else{picks[next]=k;next=1-next}
-  hud();refreshArea();if(search&&picks.every(Boolean))frameKeys(picks);else if(search)fullView();
+  inspectNation(k);
+  if(search)frameKeys([k]);
   invalidate();beep(440);needSave=true;
 }
 function clearChoice(){
   peaceTool=null;diplomacyTarget=null;picks=[null,null];next=0;hud();invalidate();needSave=true;
-}
-function swap(){picks.reverse();next=1-next;hud();invalidate();needSave=true}
-function randomPair(){
-  let candidates=powers.filter(k=>owner(k)===k);
-  if(candidates.length<2){notify('No free pair of territories');return}
-  const a=candidates[Math.floor(Math.random()*candidates.length)],center=paths[a].center;
-  const distance=k=>Math.hypot(...paths[k].center.map((n,i)=>n-center[i]));
-  const close=candidates.filter(k=>owner(k)!==owner(a)).sort((k,l)=>distance(k)-distance(l)).slice(0,5);
-  if(!close.length){notify('No free rivals left');return}
-  picks=[a,close[Math.floor(Math.random()*close.length)]];next=0;hud();frameKeys(picks);needSave=true;
 }
 function enter(s,look=true){
   focus=s.id;peaceTool=null;diplomacyTarget=null;intervening=false;team=0;tool=7;picks=[null,null];next=0;hud();refreshArea();if(look)frameFront(s);invalidate();needSave=true;
@@ -180,16 +150,16 @@ function tap(x,y){
   notify(tool>6?(tool===7?'Rally set for 16 seconds':'Airstrike launched'):(worldNames[tool]+' deployed'));
 }
 function close(){
-  modal=false;$('shade').hidden=true;$('dialog').replaceChildren();lastTick=performance.now();hud();
+  modal=false;$('shade').hidden=true;$('dialog').replaceChildren();lastTick=performance.now();if(!current()&&picks[1]){picks[1]=null;next=1}hud();
 }
 function pop(title,content){
   modal=true;$('hoverName').hidden=true;cursorKey='';drawNext=true;
   $('toast').hidden=true;$('shade').hidden=false;$('title').textContent=title;
   $('dialog').innerHTML=content;$('dialog').parentElement.scrollTop=0;
 }
-function picker(i){
-  next=i;drawNext=true;
-  pop(i?'Choose second country':'Choose first country','<input id="filter" type="search" placeholder="Search by country or capital" aria-label="Search countries" autocomplete="off"><div id="searchList"></div>');
+function picker(){
+  drawNext=true;
+  pop(diplomacyTarget?'Choose a target country':'Find a country','<input id="filter" type="search" placeholder="Search by country or capital" aria-label="Search countries" autocomplete="off"><div id="searchList"></div>');
   const refresh=()=>{
     const str=$('filter').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
     const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -266,7 +236,7 @@ function finishTarget(key){
   if(why){notify(why);return}
   picks=[a,b];next=0;diplomacyTarget=null;frameKeys(picks);hud();invalidate();
   pop(target.kind==='war'?'Declare war?':'Form alliance?','<p>'+name(a)+(target.kind==='war'?' will declare a fictional war on ':' will form or join an alliance with ')+name(b)+'.</p>'+btn('cancelTarget','Cancel')+btn('confirmTarget',target.kind==='war'?'Declare war':'Form alliance',true));
-  $('cancelTarget').onclick=close;$('confirmTarget').onclick=()=>{close();if(target.kind==='war')begin();else allianceAction()};
+  $('cancelTarget').onclick=close;$('confirmTarget').onclick=()=>{close();picks=[a,b];if(target.kind==='war')begin();else allianceAction()};
 }
 function forcesMenu(){
   const key=picks[0];if(!key)return;
@@ -290,7 +260,7 @@ function allianceAction(){
     $('cancelLeave').onclick=close;$('confirmLeave').onclick=()=>{leaveAlliance(world,a);close();invalidate();save();notify(name(a)+' left its alliance')};
   }else{
     const why=formAlliance(world,a,b);if(why){notify(why);return}
-    hud();invalidate();save();notify(name(a)+' and '+name(b)+' are allied');
+    picks=[a,null];next=1;hud();invalidate();save();notify(name(a)+' and '+name(b)+' are allied');
   }
 }
 function modes(){
@@ -343,13 +313,13 @@ $('focus').onclick=()=>{const s=current();if(s)frameFront(s);else if(picks.some(
 $('worldMode').onclick=modes;$('back').onclick=menu;$('help').onclick=guide;
 $('settings').onclick=()=>options();$('layers').onclick=()=>options(true);
 $('wars').onclick=warsMenu;$('newWar').onclick=overview;
-$('find').onclick=()=>{if(current())overview();picker(next)};
-$('team0').onclick=()=>picker(0);$('team1').onclick=()=>picker(1);
+$('find').onclick=()=>{if(current())overview();picker()};
+$('promptSearch').onclick=picker;
+$('promptCancel').onclick=()=>{peaceTool=null;diplomacyTarget=null;hud();invalidate();save()};
 $('army0').onclick=()=>{team=0;hud()};$('army1').onclick=()=>{team=1;hud()};
-$('clear').onclick=clearChoice;$('swap').onclick=swap;$('shuffle').onclick=randomPair;
 $('plus').onclick=()=>zoom(1.6);$('minus').onclick=()=>zoom(1/1.6);
-$('begin').onclick=begin;$('play').onclick=toggle;
-$('forces').onclick=forcesMenu;$('ally').onclick=allianceAction;$('alliances').onclick=allianceMenu;$('viewWar').onclick=()=>{const s=bilateralWar(world,...picks);if(s)enter(s)};
+$('play').onclick=toggle;
+$('alliances').onclick=allianceMenu;
 $('peaceNow').onclick=()=>peaceDialog(current());$('intervene').onclick=()=>{intervening=!intervening;hud();refreshArea();invalidate()};
 $('faster').onclick=$('rate').onclick=()=>changeSpeed(1);$('slower').onclick=()=>changeSpeed(-1);
 $('close').onclick=close;$('shade').onclick=e=>{if(e.target===$('shade'))close()};
@@ -386,7 +356,7 @@ cv.addEventListener('wheel',e=>{
   e.preventDefault();leave();zoom(Math.exp(-clamp(e.deltaY,-155,155)*.0027),e.clientX,e.clientY);needSave=true;
 },{passive:false});
 window.onkeydown=e=>{
-  if(e.key==='Escape'){if(peaceTool||diplomacyTarget){peaceTool=null;diplomacyTarget=null;hud();return}modal?close():menu();return}
+  if(e.key==='Escape'){if(modal){close();return}if(peaceTool||diplomacyTarget){peaceTool=null;diplomacyTarget=null;hud();invalidate();return}menu();return}
   if(modal)return;
   if(e.code==='Space'){e.preventDefault();toggle()}
   if(e.key==='+'||e.key==='=')zoom(1.5);if(e.key==='-')zoom(1/1.5);

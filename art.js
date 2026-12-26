@@ -22,12 +22,12 @@ document.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegi
 // Compact field manual silhouettes. Each shape is also used on the map.
 const sprites=[
   // Simple readable silhouettes at both toolbar and map scale.
-  'M32 3a6 6 0 1 0 .01 0M23 17h18l6 12-5 3-5-9v15h-5V28h-3v10h-5V23l-5 9-5-3z',
+  'M32 2c-7 0-12 5-12 12v5h24v-5C44 7 39 2 32 2zM22 21h20l4 11-7 5-7-4-7 4-7-5zM25 24h14v4H25z',
   'M10 13h44v22H10zM15 18h34v12H15zM22 8h18v11H22zM40 11h19v5H40z',
   'M32 1l3 9 2 10 20 12-1 4-19-5v4l7 3v2l-12-2-12 2v-2l7-3v-4L8 36l-1-4 20-12 2-10z',
-  'M7 26h35v6H7zM19 23l4-6 30-14 3 6-28 14zM14 25a7 7 0 1 0 0 14 7 7 0 1 0 0-14M18 29a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
+  'M28 1h8v18h8v11H20V19h8zM15 19h7v15h-7zM42 19h7v15h-7zM24 32h16v6H24z',
   'M7 5h9v9h9V5h14v9h9V5h9v33H7zM26 25h12v13H26z',
-  'M13 28l7-12L48 2l8 2-3 9-27 20-8 1-7 6 1-10z',
+  'M32 1l9 14v13l9 9-14-3-4 6-4-6-14 3 9-9V15zM29 17h6v9h-6z',
   'M5 23h54l-10 13H15zM20 14h24v8H20zM29 5h6v9h-6z',
   'M17 3h4v35h-4zM23 4h28l-8 10 8 10H23z',
   'M29 2h6v8h-6zM29 30h6v8h-6zM12 17h10v6H12zM42 17h10v6H42zM32 7a13 13 0 1 0 .01 0M32 12a8 8 0 1 0 .01 0',
