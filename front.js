@@ -8,8 +8,11 @@ const classes=[
   ['Artillery',-4,3.1,15,10,12,2.2,13,.55],
   ['Fort',6,0,11,85,9,1.12,0,1.6],
   ['Rockets',5,3,19,9,16,3.15,17,.45],
-  ['Fleet',6,5.4,21,47,13,1.65,18,.38]
+  ['Fleet',6,5.4,21,47,13,1.65,18,.38],
+  null,null,
+  ['Bomber',3,7,8,20,8,1.6,15,.1]
 ];
+const airType=type=>type===2||type===9;
 const square=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 function bounds(arr){
   let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;
@@ -134,6 +137,27 @@ function spread(s){
   }
   s.version++;
 }
+// Abstract sandbox transport slots. No real vehicle capacities or route data.
+// Small groups can still transfer without a transport game piece, but other
+// pieces wait for a slot; ships and aircraft increase the abstract limit.
+function transferStats(s){
+  const used=[0,0],limit=[2,2];
+  for(const u of s.units){
+    if(u.hp<=0)continue;
+    if(u.type===6||airType(u.type))limit[u.side]+=2;
+    else if(!s.mask[fieldIndex(s,u.x,u.y)])used[u.side]++;
+  }
+  return {used,limit};
+}
+function allowGameTransfer(s,u,nx,ny,slots){
+  if(!slots||u.type===6||airType(u.type))return true;
+  const from=!!s.mask[fieldIndex(s,u.x,u.y)],to=!!s.mask[fieldIndex(s,nx,ny)];
+  if(from&&!to){
+    if(slots.used[u.side]>=slots.limit[u.side])return false;
+    slots.used[u.side]++;
+  }else if(!from&&to)slots.used[u.side]=Math.max(0,slots.used[u.side]-1);
+  return true;
+}
 function stepFront(s){
   if(s.win>=0)return;
   const dt=.05;
@@ -159,6 +183,7 @@ function stepFront(s){
   if(!s.roads||s.ticks%30===0){
     s.roads=[roadMap(s,home[1]),roadMap(s,home[0])];
   }
+  const transfer=s.worldTransfers?transferStats(s):null;
   for(const side of [0,1]){
     const foes=teams[1-side],enemy=home[1-side];
     const active=teams[side].concat(home[side].filter(b=>b.type===4));
@@ -209,12 +234,12 @@ function stepFront(s){
         u.dx=sx;u.dy=sy;
       }
       const sway=.17*Math.sin(u.phase+s.time*.91);
-      const speed=spec[2]*(d<range*.76?0:1)*(s.mask[fieldIndex(s,u.x,u.y)]||u.type===2?1:1.7);
+      const speed=spec[2]*(d<range*.76?0:1)*(s.mask[fieldIndex(s,u.x,u.y)]||airType(u.type)?1:1.7);
       let vx=speed*(tx-ty*sway)+u.dx*1.75,vy=speed*(ty+tx*sway)+u.dy*1.75;
       let norm=Math.max(1,Math.hypot(vx,vy)/(spec[2]*1.65));
       const nx=clamp(u.x+dt*vx/norm,1,s.W-2),ny=clamp(u.y+dt*vy/norm,1,s.H-2);
       if(u.type===6){if(s.sea[fieldIndex(s,nx,ny)]){u.x=nx;u.y=ny}}
-      else if(u.type===2||road[fieldIndex(s,u.x,u.y)]<0||s.mask[fieldIndex(s,nx,ny)]){u.x=nx;u.y=ny}
+      else if(airType(u.type)||road[fieldIndex(s,u.x,u.y)]<0||s.mask[fieldIndex(s,nx,ny)]){if(allowGameTransfer(s,u,nx,ny,transfer)){u.x=nx;u.y=ny}}
       else if(s.mask[fieldIndex(s,nx,u.y)])u.x=nx;
       else if(s.mask[fieldIndex(s,u.x,ny)])u.y=ny;
     }
@@ -249,7 +274,7 @@ function supply(s,side){
   const {W,H,mask}=s,N=mask.length;
   const d=new Float32Array(N).fill(2000);
   for(const b of s.bases)if(b.side===side)d[fieldIndex(s,b.x,b.y)]=0;
-  for(const u of s.units)if(u.side===side&&u.type!==2&&u.type!==6)d[fieldIndex(s,u.x,u.y)]=2;
+  for(const u of s.units)if(u.side===side&&!airType(u.type)&&u.type!==6)d[fieldIndex(s,u.x,u.y)]=2;
   for(let i=W+1;i<N-W-1;i++){
     let q=mask[i]?1:2.3;
     d[i]=Math.min(d[i],d[i-1]+q,d[i-W]+q,d[i-W-1]+q*1.41,d[i-W+1]+q*1.41);
@@ -290,7 +315,7 @@ function roadMap(s,opposing){
 }
 function steer(s,u,tx,ty,road){
   const i=fieldIndex(s,u.x,u.y);
-  if(!road||u.type===2||road[i]<=0||i<0)return [tx,ty];
+  if(!road||airType(u.type)||road[i]<=0||i<0)return [tx,ty];
   let danger=false;
   for(let step=1;step<=6;step++){
     if(!s.mask[fieldIndex(s,u.x+step*tx,u.y+step*ty)]){danger=true;break}

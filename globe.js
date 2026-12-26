@@ -1,7 +1,7 @@
 'use strict';
 // A world contains independent battlefields, each attached to its geographic coordinates.
 function freshWorld(){
-  return {time:0,owners:Object.fromEntries(powers.map(k=>[k,k])),wars:[],reports:[],serial:0,garrisons:{}};
+  return {time:0,owners:Object.fromEntries(powers.map(k=>[k,k])),wars:[],reports:[],serial:0,garrisons:{},alliances:[],diplomaticEvents:[],treasuries:{}};
 }
 // The source country polygons remain immutable. Political identities are
 // sovereign owners, and all their territories form one contiguous or
@@ -23,11 +23,69 @@ function normalizeOwners(world){
 const territoriesOf=(world,key)=>{const root=sovereign(world,key);return root?powers.filter(k=>sovereign(world,k)===root):[]};
 const warTerritories=s=>s.territories?s.territories.flat():s.codes;
 const warAt=(world,key)=>{const root=sovereign(world,key);return root?world.wars.find(b=>warTerritories(b).includes(key)||b.codes.some(k=>sovereign(world,k)===root)):undefined};
+// Fictional diplomatic blocs: each sovereign may belong to one alliance.
+function allianceOf(world,key){
+  const root=sovereign(world,key);return root?(world.alliances||[]).find(g=>g.includes(root)):undefined;
+}
+function allies(world,a,b){const g=allianceOf(world,a);return !!g&&g.includes(sovereign(world,b))}
+function bilateralWar(world,a,b){
+  const x=sovereign(world,a),y=sovereign(world,b);
+  if(!x||!y||x===y)return null;
+  return world.wars.find(w=>w.codes.includes(x)&&w.codes.includes(y))||null;
+}
+// Fictional editable sandbox currency; not real national financial data.
+const MAX_CREDITS=1e12;
+function treasury(world,key){
+  const root=sovereign(world,key);return root?(world.treasuries?.[root]??1000):0;
+}
+function setTreasury(world,key,value){
+  const root=sovereign(world,key),amount=Number(value);
+  if(!root||value===''||!Number.isFinite(amount)||amount<0||amount>MAX_CREDITS)return 'Enter a balance from 0 to 1 trillion credits';
+  world.treasuries??={};world.treasuries[root]=Math.round(amount);
+  diplomaticEvent(world,'money',[root]);return '';
+}
+function diplomaticEvent(world,kind,codes){
+  world.diplomaticEvents??=[];
+  world.diplomaticEvents.unshift({kind,codes:[...codes],time:world.time});
+  if(world.diplomaticEvents.length>96)world.diplomaticEvents.length=96;
+}
+function canAlly(world,a,b){
+  a=sovereign(world,a);b=sovereign(world,b);
+  if(!a||!b||a===b)return 'Choose two different countries';
+  if(allies(world,a,b))return 'Already allied';
+  const A=allianceOf(world,a)||[a],B=allianceOf(world,b)||[b];
+  if(A.some(x=>B.some(y=>bilateralWar(world,x,y))))return 'Make peace between the opposing countries first';
+  return '';
+}
+function formAlliance(world,a,b){
+  const why=canAlly(world,a,b);if(why)return why;
+  a=sovereign(world,a);b=sovereign(world,b);
+  const A=allianceOf(world,a),B=allianceOf(world,b);
+  world.alliances=(world.alliances||[]).filter(g=>g!==A&&g!==B);
+  const members=[...new Set([...(A||[a]),...(B||[b])])].sort();
+  world.alliances.push(members);diplomaticEvent(world,'alliance',[a,b]);return '';
+}
+function leaveAlliance(world,key){
+  const root=sovereign(world,key),group=allianceOf(world,root);if(!group)return 'Not in an alliance';
+  world.alliances=world.alliances.filter(g=>g!==group);
+  const rest=group.filter(k=>k!==root);if(rest.length>1)world.alliances.push(rest);
+  diplomaticEvent(world,'leave',[root]);return '';
+}
+function normalizeAlliances(world){
+  const seen=new Set(),groups=[];
+  for(const group of world.alliances||[]){
+    const next=[...new Set(group.filter(k=>powers.includes(k)&&sovereign(world,k)===k&&!seen.has(k)))].sort();
+    if(next.length>1){groups.push(next);next.forEach(k=>seen.add(k))}
+  }
+  world.alliances=groups;
+  world.diplomaticEvents??=[];
+}
 function canStart(world,a,b){
   if(!powers.includes(a)||!powers.includes(b))return 'Choose two countries';
   if(a===b)return 'Choose a different opponent';
   if(sovereign(world,a)===sovereign(world,b))return 'Both territories belong to the same nation';
-  if(warAt(world,a)||warAt(world,b))return 'This territory is already fighting';
+  if(allies(world,a,b))return 'Leave the alliance before declaring war';
+  if(warAt(world,a)||warAt(world,b))return 'A country can join one active war at a time';
   return '';
 }
 // Peace-time storage uses world-map coordinates, independent of a battle's grid.
@@ -40,6 +98,75 @@ function emptyGarrison(){return {bases:[],units:[]}}
 function savedCounts(world,key){
   const g=world.garrisons?.[sovereign(world,key)];
   return g?[g.bases.length,g.units.length]:null;
+}
+// Peacetime movements are abstract map animations, not geographic routing.
+// Only existing fictional game pieces move. Buildings never move.
+const peaceGeometry=new Map();
+function insideTerritory(world,key,x,y){
+  for(const code of territoriesOf(world,key)){
+    if(!peaceGeometry.has(code))peaceGeometry.set(code,atlas[code].shapes.map(arr=>({...bounds(arr),arr})));
+    for(const b of peaceGeometry.get(code)){
+      if(x<b.a||x>b.c||y<b.b||y>b.d)continue;
+      let inside=false,arr=b.arr;
+      for(let i=0,j=arr.length-2;i<arr.length;j=i,i+=2){
+        const a=arr[i],c=arr[j],d=arr[i+1],e=arr[j+1];
+        if((d>y)!==(e>y)&&x<(c-a)*(y-d)/(e-d)+a)inside=!inside;
+      }
+      if(inside)return true;
+    }
+  }
+  return false;
+}
+function addStandingForce(world,key,type,x,y){
+  key=sovereign(world,key);
+  if(!key||warAt(world,key))return 'Choose a country at peace';
+  if(!Number.isInteger(type)||type<0||(type>6&&type!==9)||!insideTerritory(world,key,x,y))return 'Tap land belonging to the selected country';
+  let ux=x,uy=y;
+  if(type===6){
+    const points=[.06,.15,.3].flatMap(r=>Array.from({length:12},(_,j)=>[x+Math.cos(j*Math.PI/6)*r,y+Math.sin(j*Math.PI/6)*r]));
+    const dock=points.find(([a,b])=>waterAt(a,b));if(!dock)return 'Fleet pieces need a coastal location';
+    [ux,uy]=dock;
+  }
+  const g=world.garrisons[key]??(world.garrisons[key]=emptyGarrison());
+  if(g.bases.length>=300)return 'Standing base limit reached';
+  const {side,...b}=baseAt(x,y,0,type);g.bases.push(b);
+  if(type!==4)g.units.push({x:ux,y:uy,type,hp:classes[type][4],cd:0,angle:0,phase:0});
+  return '';
+}
+function issuePeaceOrder(world,key,x,y,patrol=false){
+  key=sovereign(world,key);
+  if(!key||warAt(world,key))return 'Choose a country at peace';
+  const g=world.garrisons[key];if(!g?.units.length)return 'Add or save mobile units first';
+  const land=insideTerritory(world,key,x,y),sea=waterAt(x,y);
+  if(!land&&!sea)return 'Choose your own land or open water';
+  let count=0;
+  for(const u of g.units){
+    if(u.type===6?!sea:!land)continue;
+    u.order={x,y,patrol,homeX:u.x,homeY:u.y,returning:false};count++;
+  }
+  return count? '': 'No compatible troops for this location';
+}
+function stopPeaceOrders(world,key){
+  for(const u of world.garrisons[sovereign(world,key)]?.units||[])delete u.order;
+}
+function updatePeaceOrders(world,dt){
+  for(const [key,g] of Object.entries(world.garrisons||{})){
+    if(warAt(world,key))continue;
+    for(const u of g.units){
+      const o=u.order;if(!o)continue;
+      const dx=o.x-u.x,dy=o.y-u.y,d=Math.hypot(dx,dy),step=.22*dt;
+      if(d<=step){
+        u.x=o.x;u.y=o.y;
+        if(!o.patrol){delete u.order;continue}
+        [o.x,o.homeX]=[o.homeX,o.x];[o.y,o.homeY]=[o.homeY,o.y];continue;
+      }
+      const x=u.x+dx/d*step,y=u.y+dy/d*step;
+      // Stop at an incompatible map tile rather than teleport through it.
+      const valid=u.type===6?waterAt(x,y):insideTerritory(world,key,x,y);
+      if(!valid){delete u.order;continue}
+      u.angle=Math.atan2(dy,dx);u.x=x;u.y=y;
+    }
+  }
 }
 function restoreGarrison(world,s,side){
   const key=s.codes[side],g=world.garrisons[key];
@@ -55,7 +182,7 @@ function restoreGarrison(world,s,side){
       const j=fieldIndex(s,x,y);
       if(kind==='units'&&record.type===6&&
         (s.mask[j]||!waterAt(record.x,record.y))){remaining.push(record);continue}
-      const unit={...record,x,y,side};
+      const {order,...data}=record;const unit={...data,x,y,side};
       if(kind==='units'){unit.id=s.serial++;unit.dx=0;unit.dy=0}
       s[kind].push(unit);
     }
@@ -83,13 +210,13 @@ function startConflict(world,a,b,density=.64){
   a=sovereign(world,a);b=sovereign(world,b);
   const groups=[territoriesOf(world,a),territoriesOf(world,b)];
   const s=setupFront(a,b,density,seed,235,groups);
-  s.unitLimit=180;
+  s.unitLimit=180;s.worldTransfers=true;
   s.id=id;s.focusSide=-1;
   beginFront(s);
   world.garrisons??={};
   restoreGarrison(world,s,0);restoreGarrison(world,s,1);
   s.original=s.bases.map(b=>({...b}));s.roads=s.naval=null;
-  world.wars.push(s);
+  world.wars.push(s);diplomaticEvent(world,'war',[a,b]);
   return s;
 }
 function resolveConflict(world,s){
@@ -98,23 +225,26 @@ function resolveConflict(world,s){
   const result={id:s.id,codes:s.codes,owners:s.codes.map(k=>sovereign(world,k)),win,units:s.serial,time:world.time,duration:s.time};
   storeGarrisons(world,s,result.owners,win);
   if(win>=0&&win<2&&result.owners[0]!==result.owners[1]){
-    const acquired=territoriesOf(world,result.owners[1-win]);
+    const winner=result.owners[win],loser=result.owners[1-win];
+    world.treasuries??={};world.treasuries[winner]=Math.min(MAX_CREDITS,treasury(world,winner)+treasury(world,loser));delete world.treasuries[loser];
+    const acquired=territoriesOf(world,loser);
     for(const k of acquired)world.owners[k]=result.owners[win];
-    normalizeOwners(world);
+    normalizeOwners(world);normalizeAlliances(world);
   }
+  diplomaticEvent(world,win===2?'peace':'annexation',win===2?result.codes:[result.owners[win],result.codes[1-win]]);
   world.wars.splice(world.wars.indexOf(s),1);world.reports.unshift(result);
   if(world.reports.length>48)world.reports.pop();
   return result;
 }
 function runWorld(world,onEnd){
-  world.time+=.05;
+  world.time+=.05;updatePeaceOrders(world,.05);
   for(let j=world.wars.length-1;j>=0;j--){
     const s=world.wars[j];stepFront(s);
     if(s.win!==-1){const result=resolveConflict(world,s);if(onEnd)onEnd(result)}
   }
 }
 function cleanUnit({goal,...unit}){return unit}
-const keepFields=['id','codes','territories','density','seed','rng','time','ticks','serial','cool','captured','kills','rally','towns','totals','nextPlan','peak','rate','unitLimit'];
+const keepFields=['id','codes','territories','density','seed','rng','time','ticks','serial','cool','captured','kills','rally','towns','totals','nextPlan','peak','rate','unitLimit','worldTransfers'];
 function packWorld(world){
   const wars=world.wars.map(s=>{
     const out=Object.fromEntries(keepFields.map(k=>[k,s[k]]));
@@ -128,14 +258,14 @@ function packWorld(world){
 function unpackWorld(data){
   const wars=data.wars.map(({pressure,...w})=>{
     const s=setupFront(...w.codes,w.density,w.seed,235,w.territories||null);
-    beginFront(s);Object.assign(s,w);s.focusSide=-1;
+    beginFront(s);Object.assign(s,w);s.focusSide=-1;s.worldTransfers=true;
     let n=0;
     for(let i=0;i<s.control.length;i++)if(s.mask[i])s.control[i]=(pressure.charCodeAt(n++)-35)/45-1;
     if(n!==pressure.length)throw Error('Invalid pressure field');
     return s;
   });
-  const world={...data,wars,owners:{...data.owners},garrisons:data.garrisons||{}};
-  normalizeOwners(world);
+  const world={...data,wars,owners:{...data.owners},garrisons:data.garrisons||{},treasuries:data.treasuries||{}};
+  normalizeOwners(world);normalizeAlliances(world);
   // Preserve legacy saves; if an older alias appears, merge it exactly once.
   for(const [key,g] of Object.entries(world.garrisons)){
     const root=sovereign(world,key);

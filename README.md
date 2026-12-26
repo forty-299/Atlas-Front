@@ -1,25 +1,24 @@
 # Atlas Front · World Command
+**Forty Studios — v7: Country Politics**
 
-**Forty Studios — v5**
+[Play online for free](https://forty-299.github.io/Atlas-Front/)
 
-An original fictional world-map strategy sandbox for desktop and mobile browsers.
+You are the observer of a fictional political world. Select countries, form alliances, watch conflicts, make peace, or intervene in the sandbox. No nation is your permanent faction.
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/)
-
-## Features
-
-- Interactive world map with 196 starting countries.
-- Select countries and watch fictional conflicts unfold; pause, change time speed, and zoom.
-- All unit and fort controls are free in the sandbox.
-- Territories consolidate under one political identity after annexation.
-- Saved forts, bases and surviving troops persist across wars and browser reloads.
-- World Map, Skirmish, World Conquest and Battle Royale modes.
+- 196 starting countries, interactive alliance and political maps.
+- Tap a country for its political inspector and editable fictional treasury. Declare war selects the attacker first; pick an opponent and confirm.
+- Abstract transport slots make game pieces cross in groups.
+- View diplomatic history, create and leave alliances, and make peace.
+- Persistent standing forces, move and patrol orders, stationary forts.
+- Larger directional troop symbols with distinct fighter and bomber silhouettes.
+- Pause, speed controls, zoom, locally saved worlds, and optional battle intervention.
+- Separate Skirmish, World Conquest and Battle Royale modes.
 
 ## Offline play
 
-Download [**Atlas-Front-v5.zip**](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v5.zip), extract it, and open `index.html` in a modern browser. Your game saves locally in your browser.
+[Download Atlas Front v7](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v7.zip), extract and open `index.html` in a modern browser. No install required. Online and offline saves belong to their own browser origins.
 
 ## Credits
 
-Forty Studios. Illustrative world geography is derived from Natural Earth; Inter and Barlow fonts are distributed under their included SIL Open Font Licenses. All conflicts, results and mechanics are fictional game abstractions.
+Forty Studios. Illustrative world geography is derived from Natural Earth; Inter and Barlow fonts are distributed under the included SIL Open Font Licenses. All political events, wars, units and outcomes are fictional game abstractions.
 

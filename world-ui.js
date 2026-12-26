@@ -1,8 +1,10 @@
 'use strict';
 const $=k=>document.getElementById(k),WORLD_SAVE='forty.world.sandbox.1',speeds=[.25,.5,1,2,4,8];
 let world=freshWorld(),picks=[null,null],next=0,focus=0,team=0,tool=7,speed=1,playing=false,modal=false,saveOK=true;
+let intervening=false,peaceTool=null,diplomacyTarget=null;
 let lastSave=0,lastUI=0,lastTick=performance.now(),lag=0,toastId,drawNext=true,needSave=false;
-let settings={labels:true,cities:true,provinces:true,grid:true,follow:true,quickStart:true,density:.64,rate:1,sound:true};
+let settings={labels:true,cities:true,provinces:true,grid:true,follow:true,allianceView:false,density:.64,rate:1,sound:true};
+const worldNames=[...names,'Bomber'];
 const current=()=>world.wars.find(s=>s.id===focus);
 const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
 const name=k=>atlas[k].name;
@@ -19,7 +21,7 @@ function save(){
 function load(){
   try{
     let data=JSON.parse(localStorage.getItem(WORLD_SAVE));if(!data)return false;
-    world=unpackWorld(data.world);settings={...settings,...data.settings};speed=data.speed;focus=data.focus;team=data.team;tool=data.tool;
+    world=unpackWorld(data.world);settings={...settings,...data.settings};delete settings.quickStart;speed=data.speed;focus=data.focus;team=data.team;tool=data.tool;
     next=data.next;picks=(data.picks||[null,null]).map(k=>k?owner(k):null);if(picks[0]&&picks[0]===picks[1])picks[1]=null;
     if(data.global)return false;
     view=data.view;return true;
@@ -45,11 +47,11 @@ function drawChoice(i){
   const k=picks[i],el=$('team'+i),saved=k?savedCounts(world,k):null;
   el.title=saved?saved[0]+' saved bases · '+saved[1]+' saved troops':'';
   el.classList.toggle('picking',next===i);
-  el.innerHTML=(k?flagArt(owner(k)):'<i>'+icon('plus')+'</i>')+'<div><small>'+(i?'Defender':'Attacker')+'</small><strong>'+(k?fullName(k):'Select country')+'</strong></div><i>'+icon('down')+'</i>';
+  el.innerHTML=(k?flagArt(owner(k)):'<i>'+icon('plus')+'</i>')+'<div><small>'+(i?'Country B':'Country A')+'</small><strong>'+(k?fullName(k):'Select country')+'</strong></div><i>'+icon('down')+'</i>';
 }
 function stats(){
   $('clock').textContent=fmt(world.time);
-  $('warCount').textContent=world.wars.length;
+  $('warCount').textContent=world.wars.length;$('allianceCount').textContent=world.alliances.length;
   $('rate').textContent=speed+'×';
   $('slower').disabled=speed===speeds[0];$('faster').disabled=speed===speeds.at(-1);
   const s=current();
@@ -60,7 +62,8 @@ function stats(){
       el.querySelector('small').textContent=desc;
       el.title=desc;
     }
-    const hint=tool===7?'Tap to rally forces':tool===8?(s.cool[team]>0?'Airstrike ready in '+Math.ceil(s.cool[team])+'s':'Tap a strike target'):tool===6?'Fleet: press again or tap friendly coast':'Press a unit to spawn it, or tap friendly land';
+    const t=transferStats(s);
+    const hint=!intervening?'Observing both sides · transfers '+t.used.reduce((a,b)=>a+b,0)+'/'+t.limit.reduce((a,b)=>a+b,0):tool===7?'Tap to rally forces':tool===8?(s.cool[team]>0?'Airstrike ready in '+Math.ceil(s.cool[team])+'s':'Tap a strike target'):tool===6?'Fleet: press again or tap friendly coast':'Press a unit to spawn it, or tap friendly land';
     $('orders').innerHTML='<span>'+hint+'</span><b>'+fmt(s.time)+' · '+(playing?'Live':'Paused')+'</b>';
   }
 }
@@ -68,41 +71,52 @@ function hud(){
   const s=current();
   $('setup').hidden=!!s;$('fight').hidden=!s;$('desk').classList.toggle('battle',!!s);document.body.classList.toggle('active',!!s);
   $('play').innerHTML=icon(playing?'pause':'play');$('play').setAttribute('aria-label',playing?'Pause world':'Play world');
-  $('play').disabled=!world.wars.length;
+  $('play').disabled=false;$('alliances').classList.toggle('allianceActive',settings.allianceView);
   if(s){
+    $('types').hidden=false;$('intervene').textContent=intervening?'Stop intervening':'Intervene';$('intervene').setAttribute('aria-pressed',intervening);
     for(let i=0;i<2;i++){
       const k=s.codes[i],el=$('army'+i);
       el.innerHTML=flagArt(owner(k))+'<div><b>'+name(owner(k))+'</b><small></small></div>';
-      el.classList.toggle('active',team===i);el.setAttribute('aria-pressed',team===i);
+      el.classList.toggle('active',intervening&&team===i);el.setAttribute('aria-pressed',intervening&&team===i);
     }
     [...$('types').children].forEach((el,i)=>{el.classList.toggle('chosen',i===tool);el.setAttribute('aria-pressed',tool===i)});
   }else{
     drawChoice(0);drawChoice(1);
-    $('begin').disabled=!!canStart(world,...picks);
+    const pair=picks.every(Boolean),battle=pair?bilateralWar(world,...picks):null,allied=pair&&allies(world,...picks);
+    $('forces').disabled=!picks[0]||!!warAt(world,picks[0]);
+    $('begin').textContent=battle?'Make peace':'Declare war';
+    $('begin').disabled=!pair||(!battle&&!!canStart(world,...picks));
+    $('begin').title=pair&&!battle?canStart(world,...picks):'';
+    $('ally').textContent=allied?'Leave alliance':'Form alliance';
+    $('ally').disabled=!pair||(!allied&&!!canAlly(world,...picks));
+    $('ally').title=pair&&!allied?canAlly(world,...picks):'';
+    $('viewWar').hidden=!battle;
+    $('relationStatus').textContent=pair?(battle?'At war':allied?'Allied':warAt(world,picks[0])||warAt(world,picks[1])?'Neutral · active war elsewhere':'Neutral / at peace'):'Choose two countries';
+    $('relationStatus').dataset.state=battle?'war':allied?'allied':'neutral';
     $('clear').disabled=!picks.some(Boolean);
     $('swap').disabled=!picks.some(Boolean);
-    $('message').textContent=picks.every(Boolean)?'Ready to declare war':next?(settings.quickStart?'Tap an opponent to start war':'Tap a country to defend'):'Tap the first country';
+    $('message').textContent=peaceTool?peaceTool.label+' · tap the map':diplomacyTarget?'Choose a country for '+(diplomacyTarget.kind==='war'?'this war':'an alliance'):pair?'Choose a diplomatic action':next?'Select another country':'Observer mode · select a country';
   }
   stats();drawNext=true;
 }
 function choose(k,search=false){
-  const battle=warAt(world,k);if(battle){enter(battle);return}
+  if(current()){focus=0;intervening=false}
   if(!powers.includes(k))return;
   k=owner(k);
+  if(diplomacyTarget){finishTarget(k);return}
   if(picks[1-next]&&owner(picks[1-next])===owner(k)){
     if(picks[1-next]===k){next=1-next;picks[next]=null}
     else{notify('These territories have the same owner');return}
   }else{picks[next]=k;next=1-next}
-  if(settings.quickStart&&picks.every(Boolean)&&!canStart(world,...picks)){begin();return}
-  hud();if(search&&picks.every(Boolean))frameKeys(picks);else if(search)fullView();
+  hud();refreshArea();if(search&&picks.every(Boolean))frameKeys(picks);else if(search)fullView();
   invalidate();beep(440);needSave=true;
 }
 function clearChoice(){
-  picks=[null,null];next=0;hud();invalidate();needSave=true;
+  peaceTool=null;diplomacyTarget=null;picks=[null,null];next=0;hud();invalidate();needSave=true;
 }
 function swap(){picks.reverse();next=1-next;hud();invalidate();needSave=true}
 function randomPair(){
-  let candidates=powers.filter(k=>owner(k)===k&&!warAt(world,k));
+  let candidates=powers.filter(k=>owner(k)===k);
   if(candidates.length<2){notify('No free pair of territories');return}
   const a=candidates[Math.floor(Math.random()*candidates.length)],center=paths[a].center;
   const distance=k=>Math.hypot(...paths[k].center.map((n,i)=>n-center[i]));
@@ -111,12 +125,13 @@ function randomPair(){
   picks=[a,close[Math.floor(Math.random()*close.length)]];next=0;hud();frameKeys(picks);needSave=true;
 }
 function enter(s,look=true){
-  focus=s.id;team=0;tool=7;picks=[null,null];next=0;hud();refreshArea();if(look)frameFront(s);invalidate();needSave=true;
+  focus=s.id;peaceTool=null;diplomacyTarget=null;intervening=false;team=0;tool=7;picks=[null,null];next=0;hud();refreshArea();if(look)frameFront(s);invalidate();needSave=true;
 }
 function overview(){
-  focus=0;clearChoice();fullView();save();
+  focus=0;intervening=false;clearChoice();fullView();save();
 }
 function begin(){
+  const battle=bilateralWar(world,...picks);if(battle){peaceDialog(battle);return}
   const why=canStart(world,...picks);if(why){notify(why);return}
   const s=startConflict(world,...picks,settings.density);
   s.rate=settings.rate;playing=true;lag=0;
@@ -126,28 +141,34 @@ function begin(){
 function endWar(report){
   const summary=outcome(report);
   if(focus===report.id){focus=0;picks=[null,null];next=0}
-  if(!world.wars.length)playing=false;
+  if(!current())intervening=false;
   hud();refreshArea();invalidate();save();notify(summary);
 }
 function outcome(r){
-  return r.win===2?name(r.codes[0])+' and '+name(r.codes[1])+' drew':name(r.owners[r.win])+' took '+name(r.codes[1-r.win]);
+  return r.win===2?name(r.codes[0])+' and '+name(r.codes[1])+' made peace':name(r.owners[r.win])+' took '+name(r.codes[1-r.win]);
 }
 function toggle(){
-  if(!world.wars.length||modal)return;
+  if(modal)return;
   playing=!playing;lag=0;hud();save();
 }
 function changeSpeed(n){
   speed=speeds[(speeds.indexOf(speed)+speeds.length+n)%speeds.length];hud();needSave=true;
 }
 function tap(x,y){
+  if(peaceTool){
+    const [mx,my]=toMap(x,y),op=peaceTool,key=op.key;
+    const why=op.kind==='add'?addStandingForce(world,key,op.type,mx,my):issuePeaceOrder(world,key,mx,my,op.kind==='patrol');
+    if(why){notify(why);return}
+    peaceTool=null;if(op.kind!=='add')playing=true;
+    hud();invalidate();save();notify(op.kind==='add'?'Standing force placed':'Peace-time order set');return;
+  }
   for(const v of world.wars)if(isStrategic(v)){
     const [a,h]=loc(v,v.W*.5,v.H*.5);
     if(Math.hypot(a-x,h-y)<16){enter(v);return}
   }
   const k=regionAt(x,y),s=current(),b=warAt(world,k);
-  if(b&&b!==s){enter(b);return}
-  if(!s){
-    if(k)choose(k);
+  if(!s||!intervening){
+    if(k){if(diplomacyTarget)choose(k);else inspectNation(k)}
     else notify('Tap land or use Find country');
     return;
   }
@@ -156,7 +177,7 @@ function tap(x,y){
   const error=assign(s,u,v,team,tool);
   if(error){notify(error);return}
   stats();drawNext=true;beep(220);needSave=true;
-  notify(tool>6?(tool===7?'Rally set for 16 seconds':'Airstrike launched'):(names[tool]+' deployed'));
+  notify(tool>6?(tool===7?'Rally set for 16 seconds':'Airstrike launched'):(worldNames[tool]+' deployed'));
 }
 function close(){
   modal=false;$('shade').hidden=true;$('dialog').replaceChildren();lastTick=performance.now();hud();
@@ -168,12 +189,12 @@ function pop(title,content){
 }
 function picker(i){
   next=i;drawNext=true;
-  pop(i?'Choose defender':'Choose attacker','<input id="filter" type="search" placeholder="Search by country or capital" aria-label="Search countries" autocomplete="off"><div id="searchList"></div>');
+  pop(i?'Choose second country':'Choose first country','<input id="filter" type="search" placeholder="Search by country or capital" aria-label="Search countries" autocomplete="off"><div id="searchList"></div>');
   const refresh=()=>{
     const str=$('filter').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
     const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const keys=powers.filter(k=>owner(k)===k&&territoriesOf(world,k).some(t=>norm(name(t)+' '+atlas[t].cities[0][0]+' '+t).includes(str)));
-    $('searchList').innerHTML=keys.map(k=>'<button data-code="'+k+'">'+flagArt(owner(k))+fullName(k)+'<small>'+(warAt(world,k)?'View war':savedCounts(world,k)?savedCounts(world,k).join(' bases · ')+' troops':atlas[k].cities[0][0])+'</small></button>').join('')||'<p>No matching country</p>';
+    $('searchList').innerHTML=keys.map(k=>'<button data-code="'+k+'">'+flagArt(owner(k))+fullName(k)+'<small>'+(warAt(world,k)?'At war':allianceOf(world,k)?'Allied':savedCounts(world,k)?savedCounts(world,k).join(' bases · ')+' troops':atlas[k].cities[0][0])+'</small></button>').join('')||'<p>No matching country</p>';
     $('searchList').scrollTop=0;
   };
   $('filter').oninput=refresh;
@@ -183,17 +204,92 @@ function picker(i){
   };
   refresh();$('filter').focus();
 }
+function peaceDialog(s){
+  if(!s)return;
+  pop('Make peace?','<p>'+s.codes.map(name).join(' and ')+' will end their war. Surviving troops and forts remain in place. No land is annexed.</p>'+btn('keepWar','Cancel')+btn('confirmPeace','Make peace',true));
+  $('keepWar').onclick=close;$('confirmPeace').onclick=()=>{s.win=2;const report=resolveConflict(world,s);close();endWar(report)};
+}
+function eventText(e){
+  const n=e.codes.map(name);
+  return e.kind==='money'?n[0]+' treasury edited':e.kind==='alliance'?n.join(' and ')+' joined an alliance':e.kind==='leave'?n[0]+' left an alliance':e.kind==='war'?n.join(' and ')+' entered a war':e.kind==='peace'?n.join(' and ')+' made peace':n[0]+' annexed '+n[1];
+}
 function warsMenu(){
-  pop('Wars and history','<small class="label">Active wars · '+world.wars.length+'</small>'+
-    (world.wars.map(s=>'<button class="warLink" data-war="'+s.id+'"><b>'+s.codes.map(k=>name(owner(k))).join(' vs ')+'</b><small>'+fmt(s.time)+'</small></button>').join('')||'<p>No active wars. Pick two countries on the map to begin.</p>')+
-    btn('more','New war',true)+(current()?btn('peace','End current war in a draw'):'')+(world.reports.length?'<small class="label">Recent results</small>'+world.reports.map(r=>'<p class="report">'+outcome(r)+' · '+fmt(r.duration)+'</p>').join(''):''));
+  pop('World history','<small class="label">Active wars · '+world.wars.length+'</small>'+
+    (world.wars.map(s=>'<div class="historyRow"><button class="warLink" data-war="'+s.id+'"><b>'+s.codes.map(k=>name(owner(k))).join(' vs ')+'</b><small>'+fmt(s.time)+'</small></button><button data-peace="'+s.id+'">Peace</button></div>').join('')||'<p>The world is at peace. Select countries to change their relations.</p>')+
+    btn('more','Diplomacy',true)+btn('alliancesMenu','Alliances')+
+    '<small class="label">Diplomatic history</small>'+
+    (world.diplomaticEvents.map(e=>'<p class="report">'+eventText(e)+' · '+fmt(e.time)+'</p>').join('')||'<p>No diplomatic events yet.</p>')+
+    (world.reports.length?'<small class="label">War results</small>'+world.reports.map(r=>'<p class="report">'+outcome(r)+' · '+fmt(r.duration)+'</p>').join(''):''));
   document.querySelectorAll('[data-war]').forEach(b=>b.onclick=()=>{const s=world.wars.find(w=>w.id===+b.dataset.war);close();enter(s)});
-  $('more').onclick=()=>{close();overview()};
-  if($('peace'))$('peace').onclick=()=>{
-    const s=current();if(!s)return;
-    pop('Declare peace?','<p>Both countries keep their current surviving troops and bases. No land is annexed.</p>'+btn('keepWar','Keep playing',true)+btn('confirmPeace','Declare peace'));
-    $('keepWar').onclick=warsMenu;$('confirmPeace').onclick=()=>{s.win=2;const report=resolveConflict(world,s);close();endWar(report)};
-  };
+  document.querySelectorAll('[data-peace]').forEach(b=>b.onclick=()=>peaceDialog(world.wars.find(w=>w.id===+b.dataset.peace)));
+  $('more').onclick=()=>{close();overview()};$('alliancesMenu').onclick=allianceMenu;
+}
+function allianceMenu(){
+  const list=world.alliances.map((g,i)=>'<section class="allianceCard"><h3><span style="color:'+allianceColor(g)+'">●</span> Alliance '+(i+1)+' · '+g.length+' members</h3>'+g.map(k=>'<div>'+flagArt(k)+'<b>'+name(k)+'</b><button data-leave="'+k+'">Leave</button></div>').join('')+'</section>').join('');
+  pop('Alliance view','<p>Alliances are political groups. Members remain independent and retain their own land. Alliances do not automatically start wars.</p>'+btn('showAllianceMap',settings.allianceView?'Return to political map':'Show alliance map',true)+
+    (list||'<p>No alliances yet. Select two countries and choose Form alliance.</p>')+btn('closeAlliances','Back to diplomacy'));
+  $('showAllianceMap').onclick=()=>{settings.allianceView=!settings.allianceView;focus=0;intervening=false;close();fullView();invalidate();save()};
+  $('closeAlliances').onclick=()=>{close();focus=0;intervening=false;hud();refreshArea();invalidate();save()};
+  document.querySelectorAll('[data-leave]').forEach(b=>b.onclick=()=>{const k=b.dataset.leave;leaveAlliance(world,k);save();invalidate();allianceMenu()});
+}
+function inspectNation(key){
+  key=owner(key);if(!key)return;
+  focus=0;intervening=false;peaceTool=null;diplomacyTarget=null;picks=[key,null];next=1;
+  hud();refreshArea();invalidate();save();
+  const battle=warAt(world,key),group=allianceOf(world,key),counts=savedCounts(world,key)||[0,0];
+  pop(name(key)+' · Politics','<div class="countrySummary">'+flagArt(key)+'<div><strong>'+name(key)+'</strong><small>'+(battle?'At war':group?'Alliance member':'Independent · at peace')+' · '+territoriesOf(world,key).length+' territories</small></div></div>'+
+    '<label>Money (fictional credits)<input id="moneyValue" type="number" min="0" max="1000000000000" step="1" value="'+treasury(world,key)+'"></label>'+btn('setMoney','Set money')+
+    '<small class="label">Diplomatic actions</small>'+
+    (!battle?btn('nationWar','Declare war',true):btn('nationPeace','Make peace',true)+btn('nationObserve','Observe war'))+
+    btn('nationAlliance','Form / join alliance')+(group?btn('nationLeave','Leave alliance'):'')+
+    (!battle?btn('nationForces','Standing forces · '+counts[1]+' units'):'')+
+    btn('nationCenter','Center country')+btn('nationBack','Close'));
+  $('setMoney').onclick=()=>{const reason=setTreasury(world,key,$('moneyValue').value);if(reason){notify(reason);return}save();notify('Money updated');inspectNation(key)};
+  if($('nationWar'))$('nationWar').onclick=()=>startTarget(key,'war');
+  if($('nationPeace'))$('nationPeace').onclick=()=>peaceDialog(battle);
+  if($('nationObserve'))$('nationObserve').onclick=()=>{close();enter(battle)};
+  $('nationAlliance').onclick=()=>startTarget(key,'alliance');
+  if($('nationLeave'))$('nationLeave').onclick=()=>{leaveAlliance(world,key);save();invalidate();inspectNation(key)};
+  if($('nationForces'))$('nationForces').onclick=forcesMenu;
+  $('nationCenter').onclick=()=>{close();frameKeys([key]);invalidate();save()};
+  $('nationBack').onclick=close;
+}
+function startTarget(key,kind){
+  picks=[key,null];next=1;diplomacyTarget={key,kind};close();hud();invalidate();save();
+}
+function finishTarget(key){
+  const target=diplomacyTarget;if(!target)return;
+  const a=target.key,b=owner(key);if(a===b){notify('Choose a different country');return}
+  const why=target.kind==='war'?canStart(world,a,b):canAlly(world,a,b);
+  if(why){notify(why);return}
+  picks=[a,b];next=0;diplomacyTarget=null;frameKeys(picks);hud();invalidate();
+  pop(target.kind==='war'?'Declare war?':'Form alliance?','<p>'+name(a)+(target.kind==='war'?' will declare a fictional war on ':' will form or join an alliance with ')+name(b)+'.</p>'+btn('cancelTarget','Cancel')+btn('confirmTarget',target.kind==='war'?'Declare war':'Form alliance',true));
+  $('cancelTarget').onclick=close;$('confirmTarget').onclick=()=>{close();if(target.kind==='war')begin();else allianceAction()};
+}
+function forcesMenu(){
+  const key=picks[0];if(!key)return;
+  const counts=savedCounts(world,key)||[0,0];
+  pop(name(key)+' · Standing forces','<p>'+counts[0]+' bases and forts · '+counts[1]+' mobile units. Forts stay fixed. Select a troop or order, then tap its map location.</p>'+
+    '<div class="forceGrid">'+[0,1,2,3,4,5,6,9].map(i=>'<button data-raise="'+i+'">'+symbol(i)+worldNames[i]+'</button>').join('')+'</div>'+
+    btn('movePeace','Move troops')+btn('patrolPeace','Patrol')+btn('stopPeace','Stop movement')+btn('backForces','Back to diplomacy'));
+  const choice=(kind,label,type)=>{peaceTool={kind,key,label,type};close();hud();invalidate()};
+  document.querySelectorAll('[data-raise]').forEach(b=>b.onclick=()=>choice('add','Place '+worldNames[+b.dataset.raise],+b.dataset.raise));
+  $('movePeace').disabled=!counts[1];$('patrolPeace').disabled=!counts[1];$('stopPeace').disabled=!counts[1];
+  $('movePeace').onclick=()=>choice('move','Move '+name(key)+' troops');
+  $('patrolPeace').onclick=()=>choice('patrol','Patrol '+name(key)+' troops');
+  $('stopPeace').onclick=()=>{stopPeaceOrders(world,key);peaceTool=null;close();invalidate();save();notify('Movement stopped')};
+  $('backForces').onclick=()=>{peaceTool=null;close();invalidate()};
+}
+function allianceAction(){
+  if(!picks.every(Boolean))return;
+  const [a,b]=picks;
+  if(allies(world,a,b)){
+    pop('Leave alliance?','<p>'+name(a)+' will leave its current alliance. Other members stay allied.</p>'+btn('cancelLeave','Cancel')+btn('confirmLeave','Leave alliance',true));
+    $('cancelLeave').onclick=close;$('confirmLeave').onclick=()=>{leaveAlliance(world,a);close();invalidate();save();notify(name(a)+' left its alliance')};
+  }else{
+    const why=formAlliance(world,a,b);if(why){notify(why);return}
+    hud();invalidate();save();notify(name(a)+' and '+name(b)+' are allied');
+  }
 }
 function modes(){
   pop('Game modes',btn('goWorld','World map',true)+btn('goQuick','Skirmish')+btn('goCampaign','World conquest')+btn('goRoyale','Battle royale')+'<small>Each mode has its own save on this device.</small>');
@@ -203,20 +299,20 @@ function modes(){
   }
 }
 function menu(){
-  pop('Atlas Front',btn('stay','Back to map',true)+btn('newBattle','New war')+btn('list','Wars and history')+btn('modes','Game modes')+btn('guide','How to play')+btn('options','Settings')+btn('fresh','Reset world')+
+  pop('Atlas Front',btn('stay','Back to map',true)+btn('newBattle','Diplomacy')+btn('list','World history')+btn('menuAlliances','Alliances')+btn('modes','Game modes')+btn('guide','How to play')+btn('options','Settings')+btn('fresh','Reset world')+
   '<small>'+(saveOK?'Your world saves automatically in this browser.':'Storage unavailable. Keep this tab open to continue.')+'</small>');
   $('stay').onclick=close;$('newBattle').onclick=()=>{close();overview()};
-  $('list').onclick=warsMenu;$('modes').onclick=modes;$('guide').onclick=guide;$('options').onclick=()=>options();
-  $('fresh').onclick=()=>{pop('Reset world?','<p>This clears wars, saved troops and forts, results and territory changes on this world map. Your other modes are unaffected.</p>'+btn('cancel','Keep this world',true)+btn('confirm','Reset world'));
+  $('list').onclick=warsMenu;$('menuAlliances').onclick=allianceMenu;$('modes').onclick=modes;$('guide').onclick=guide;$('options').onclick=()=>options();
+  $('fresh').onclick=()=>{pop('Reset world?','<p>This clears alliances, diplomatic history, wars, saved troops and forts, results and territory changes on this world map. Your other modes are unaffected.</p>'+btn('cancel','Keep this world',true)+btn('confirm','Reset world'));
     $('cancel').onclick=close;$('confirm').onclick=()=>{playing=false;world=freshWorld();focus=0;close();overview()}};
 }
 function guide(){
-  pop('How to play','<p><strong>Tap two countries</strong> or choose them from the lists. Quick start begins the war on the second selection; turn it off in Settings if you prefer to confirm. Countries keep their own colors and the gold line shows the front.</p><p><strong>Command either side.</strong> Tap its name, then tap a unit button to immediately deploy it at the closest legal game-map site. Tap friendly land to place more manually. Everything is free. Fleets need a coast. Rally and Airstrike are map-placement tools.</p><p><strong>Destroy all enemy bases</strong> to take the territory. Cities train troops for their current owner. A six-minute stalemate is a draw.</p><p><strong>New war</strong> lets you start another battle without stopping the others. Each nation fights on one front at a time. When a nation wins, conquered land joins its entire country under one name. Future wars use all its holdings. Forts, bases and surviving troops keep their positions after peace; destroyed units stay destroyed. Distant forces stay in reserve. Declare peace using Wars and history. Choose Wars to switch fronts or review results.</p><p>Pinch or scroll to zoom and drag to pan. The globe shows the whole map. The target returns to your selection. Space pauses all wars.</p><small>Forty Studios · Atlas Front<br>Illustrative borders from Natural Earth via QGIS. The conflicts and outcomes are fictional.</small>'+btn('gotIt','Back to map',true));
+  pop('How to play','<p><strong>You are the observer.</strong> No nation belongs to you. Tap a country to inspect politics, edit its fictional treasury or choose a diplomatic action. Declare war selects that country as the attacker; choose a target and confirm. Selection alone never starts a war. Money is editable sandbox currency; placement remains free. Choose Forces when a country is at peace to place, move or patrol its standing game pieces.</p><p><strong>Alliances.</strong> Allied nations remain separate; you can view alliance blocs on the map and see all members in the alliance list. Countries can leave at any time. An ally does not automatically join a conflict.</p><p><strong>Observe or intervene.</strong> Wars run independently. Use Wars and history to watch any active war, or make peace. Tool buttons let you optionally intervene on either side. Set Stop intervening to return to observation. Each country currently fights on one front at a time. Water crossings use abstract transfer slots: ships and aircraft allow more simultaneous transfers, while other game pieces must wait for smaller groups to finish.</p><p>Conquered land joins one sovereign. Surviving troops and forts retain their locations between wars. Peace ends a war without annexing land. All diplomatic changes are saved locally.</p><p>Pinch or scroll to zoom. Drag to pan. Space pauses the world.</p><small>Forty Studios · fictional political sandbox. Illustrative borders from Natural Earth via QGIS.</small>'+btn('gotIt','Back to map',true));
   $('gotIt').onclick=close;
 }
 function options(layers=false){
   const list=[['labels','Country and ocean names'],['cities','City names'],['provinces','Province borders'],['grid','Ocean grid']];
-  if(!layers)list.push(['quickStart','Start war when second country is chosen'],['follow','Zoom to new wars'],['sound','Sound effects']);
+  if(!layers)list.push(['follow','Zoom to new wars'],['sound','Sound effects']);
   const select=(id,title,opts)=>'<label>'+title+'<select id="'+id+'">'+opts.map(([v,t])=>'<option value="'+v+'" '+(settings[id]===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>';
   pop(layers?'Map layers':'Settings',list.map(([id,t])=>'<label class="check"><input id="'+id+'" type="checkbox" '+(settings[id]?'checked':'')+'>'+t+'</label>').join('')+
     (layers?'':select('density','Starting bases for new countries',[[.35,'Sparse'],[.64,'Standard'],[1,'Dense']])+select('rate','Troop production',[[.5,'0.5×'],[1,'1×'],[1.5,'1.5×'],[2,'2×']]))+btn('apply','Apply',true));
@@ -226,12 +322,13 @@ function options(layers=false){
     close();save();invalidate();
   };
 }
-names.forEach((name,i)=>{
+worldNames.forEach((name,i)=>{
   let b=document.createElement('button');b.innerHTML=symbol(i)+name;
-  b.title=i<7?'Spawn '+name+' · tap the map to place more':name;b.setAttribute('aria-label',i<7?'Spawn '+name:name);
+  b.title=(i<7||i===9)?'Spawn '+name+' · tap the map to place more':name;b.setAttribute('aria-label',(i<7||i===9)?'Spawn '+name:name);
   b.onclick=()=>{
     tool=i;hud();needSave=true;const s=current();
-    if(!s||i>=7)return;
+    if(!s)return;
+    intervening=true;hud();if(i===7||i===8)return;
     const [mx,my]=toMap(cx,cy),x=(mx-s.x)*s.k,y=(my-s.y)*s.k;
     const result=quickDeploy(s,team,i,x,y);
     if(result.error){notify(result.error);return}
@@ -250,6 +347,8 @@ $('army0').onclick=()=>{team=0;hud()};$('army1').onclick=()=>{team=1;hud()};
 $('clear').onclick=clearChoice;$('swap').onclick=swap;$('shuffle').onclick=randomPair;
 $('plus').onclick=()=>zoom(1.6);$('minus').onclick=()=>zoom(1/1.6);
 $('begin').onclick=begin;$('play').onclick=toggle;
+$('forces').onclick=forcesMenu;$('ally').onclick=allianceAction;$('alliances').onclick=allianceMenu;$('viewWar').onclick=()=>{const s=bilateralWar(world,...picks);if(s)enter(s)};
+$('peaceNow').onclick=()=>peaceDialog(current());$('intervene').onclick=()=>{intervening=!intervening;hud();refreshArea();invalidate()};
 $('faster').onclick=$('rate').onclick=()=>changeSpeed(1);$('slower').onclick=()=>changeSpeed(-1);
 $('close').onclick=close;$('shade').onclick=e=>{if(e.target===$('shade'))close()};
 const touches=new Map();let drag=false,origin,hoverTime=0;
@@ -264,7 +363,7 @@ cv.onpointermove=e=>{
   if(!p){
     if(e.pointerType!=='mouse'||performance.now()-hoverTime<25)return;
     hoverTime=performance.now();const k=regionAt(x,y);cursorKey=k;
-    const tag=$('hoverName');tag.hidden=!k||!!current();cv.style.cursor=current()?'crosshair':k?'pointer':'grab';
+    const tag=$('hoverName');tag.hidden=!k||!!current();cv.style.cursor=current()&&intervening?'crosshair':k?'pointer':'grab';
     if(!tag.hidden){
       tag.textContent=fullName(k);tag.style.left=Math.min(x+12,W-tag.offsetWidth-6)+'px';tag.style.top=y+15+'px';
     }
@@ -285,7 +384,7 @@ cv.addEventListener('wheel',e=>{
   e.preventDefault();leave();zoom(Math.exp(-clamp(e.deltaY,-155,155)*.0027),e.clientX,e.clientY);needSave=true;
 },{passive:false});
 window.onkeydown=e=>{
-  if(e.key==='Escape'){modal?close():menu();return}
+  if(e.key==='Escape'){if(peaceTool||diplomacyTarget){peaceTool=null;diplomacyTarget=null;hud();return}modal?close():menu();return}
   if(modal)return;
   if(e.code==='Space'){e.preventDefault();toggle()}
   if(e.key==='+'||e.key==='=')zoom(1.5);if(e.key==='-')zoom(1/1.5);

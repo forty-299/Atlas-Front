@@ -115,6 +115,34 @@ function countryFill(key){
   if(!owner)return key==='GL'?'#49677b':'#49657b';
   return paintByCode[owner]||hues[(owner.charCodeAt(0)*7+owner.charCodeAt(1)*5)%hues.length];
 }
+const alliancePalette=['#4ec4ac','#d8a763','#8d92ec','#df8db8','#80b9d4','#c3ce79','#e19b85','#a3acc4'];
+function allianceColor(group){
+  return alliancePalette[world.alliances.indexOf(group)%alliancePalette.length]||'#4ec4ac';
+}
+function displayFill(key){
+  if(!settings.allianceView)return countryFill(key);
+  const group=allianceOf(world,key);return group?allianceColor(group):'#536577';
+}
+function drawUnitMark(x,y,type,size,fill,edge,isBase,angle=0){
+  if(!fits(x,y,size*2))return;
+  gc.save();gc.translate(x,y);
+  const glyph=smallArt[type]||smallArt[0];
+  if(isBase){
+    gc.fillStyle=fill;gc.strokeStyle=edge;gc.lineWidth=1.05;
+    gc.beginPath();gc.roundRect(-size*1.12,-size*.82,size*2.24,size*1.64,2);gc.fill();gc.stroke();
+    if(size>=3){gc.scale(size/35,size/27);gc.translate(-32,-20);gc.fillStyle='#f2f6fc';gc.fill(glyph,'evenodd')}
+  }else{
+    // Upright pictograms point north locally; rotate into the actual heading.
+    // No backdrop circle: each mobile piece is an identifiable silhouette.
+    gc.rotate((Number.isFinite(angle)?angle:0)+Math.PI/2);
+    const z=Math.max(4.4,size*1.5);
+    gc.scale(z/29,z/23);gc.translate(-32,-20);
+    gc.lineJoin='round';gc.lineWidth=5;gc.strokeStyle='#112337';gc.stroke(glyph);
+    gc.lineWidth=2.9;gc.strokeStyle=edge;gc.stroke(glyph);
+    gc.fillStyle='#f0f4fa';gc.fill(glyph,'evenodd');
+  }
+  gc.restore();
+}
 function drawMap(){
   dirty=false;const g=base,k=view.k;
   const [x0,y0]=toMap(-1,-1),[x1,y1]=toMap(W+1,H+1);
@@ -153,7 +181,7 @@ function drawMap(){
   }
   for(const [root,path] of nations){
     g.strokeStyle='#152839bb';g.lineWidth=2*clamp(k*.19,.62,1.23)/k;g.stroke(path);
-    g.fillStyle=countryFill(root);g.fill(path);
+    g.fillStyle=displayFill(root);g.fill(path);
     if(picks.includes(root))selection.set(root,path);
   }
   for(const [key,path] of land){
@@ -243,7 +271,7 @@ function drawBattle(s){
   const p=view.k/s.k,w=s.W*p,h=s.H*p,[x,y]=toPixel(s.x,s.y);
   if(x>W||y>H||x+w<0||y+h<0)return;
   const strategic=isStrategic(s);
-  if(!strategic&&s.ticks>0){
+  if(!strategic&&s.ticks>0&&!settings.allianceView){
     if(s.pathVersion!==s.version){s.pathVersion=s.version;s.frontLine=contours(s)}
     gc.save();placeWorld(gc);
     if(!s.clip){
@@ -273,26 +301,10 @@ function drawBattle(s){
   }
   const r=clamp(Math.sqrt(p)*2.55,1.75,7.4);
   for(const b of s.bases){
-    const [a,c]=loc(s,b.x,b.y);if(!fits(a,c))continue;
-    let j=b.side;
-    const dark=j?'#741d2e':'#103964';
-    if(!b.type||r<3.2){
-      dot(gc,a,c,r,dark,ink[j],1.2);if(r>3)dot(gc,a,c,1.45,'#fff');
-    }else{
-      gc.save();gc.translate(a,c);
-      gc.beginPath();gc.roundRect(-r*2,-r*1.56,r*4,r*3.12,3);gc.fillStyle=dark;gc.fill();gc.lineWidth=1;gc.strokeStyle=ink[j];gc.stroke();
-      gc.scale(r/17,r/17);gc.translate(-32,-20);gc.fillStyle='white';gc.fill(smallArt[b.type],'evenodd');gc.restore();
-    }
+    const [a,c]=loc(s,b.x,b.y);drawUnitMark(a,c,b.type,r*1.35,b.side?'#712b39':'#153e65',ink[b.side],true);
   }
   for(const u of s.units){
-    const [a,b]=loc(s,u.x,u.y);if(!fits(a,b))continue;
-    const rad=r*(u.type?.88:.64);gc.save();gc.translate(a,b);gc.rotate(u.angle);
-    gc.fillStyle=u.side?'#8e2230':'#143d8d';gc.strokeStyle=u.side?'#ffc2c0':'#c0edff';gc.lineWidth=1.15;
-    gc.beginPath();
-    if(u.type===2||u.type===6||!s.mask[fieldIndex(s,u.x,u.y)]){
-      gc.moveTo(2.2*rad,0);gc.lineTo(-rad,1.35*rad);gc.lineTo(-rad*.3,0);gc.lineTo(-rad,-rad*1.35);gc.closePath();
-    }else if(u.type)gc.rect(-rad,-rad,2*rad,2*rad);else gc.arc(0,0,rad,0,7);
-    gc.fill();gc.stroke();gc.beginPath();gc.moveTo(0,0);gc.lineTo(rad*2.1,0);gc.stroke();gc.restore();
+    const [a,b]=loc(s,u.x,u.y);drawUnitMark(a,b,u.type,Math.max(2.3,r*.85),u.side?'#8e2230':'#143d8d',ink[u.side],false,u.angle);
   }
   for(let sh of s.shots){
     const [a,b]=loc(s,sh.tx,sh.ty);
@@ -316,29 +328,25 @@ function drawBattle(s){
   }
 }
 function drawGarrisons(){
-  if(view.k<9)return;
-  const r=clamp(Math.sqrt(view.k)*.72,2.2,6.8);
+  const r=clamp(Math.sqrt(view.k)*.8,2.9,8.4);
   for(const [key,g] of Object.entries(world.garrisons||{})){
-    const color=countryFill(key);
-    for(const b of g.bases){
-      const [x,y]=toPixel(b.x,b.y);if(!fits(x,y))continue;
-      if(b.type===4){
-        gc.save();gc.translate(x,y);gc.beginPath();gc.roundRect(-r*1.8,-r*1.4,r*3.6,r*2.8,3);
-        gc.fillStyle=color;gc.fill();gc.lineWidth=1.35;gc.strokeStyle='#e9e7bc';gc.stroke();
-        gc.scale(r/17,r/17);gc.translate(-32,-20);gc.fillStyle='white';gc.fill(smallArt[4],'evenodd');gc.restore();
-      }else dot(gc,x,y,r,color,'#e5e9e6',1.1);
+    const color=displayFill(key),total=g.bases.length+g.units.length;
+    // At globe scale, a compact count keeps standing forces visible instead
+    // of stacking hundreds of unreadable individual symbols.
+    if(view.k<9&&total){
+      const [x,y]=toPixel(...paths[key].center);
+      if(fits(x,y)){drawUnitMark(x,y,4,6,'#172c40',color,true);nameAt(gc,String(total),x,y+13,'bold 10px Arial','#eee','#172737',2)}
+      continue;
     }
-    for(const u of g.units){
-      const [x,y]=toPixel(u.x,u.y);if(!fits(x,y))continue;
-      dot(gc,x,y,r*.64,color,'#e5e9e6',.9);
-    }
+    for(const b of g.bases){const [x,y]=toPixel(b.x,b.y);drawUnitMark(x,y,b.type,r*1.25,'#1d3047',color,true)}
+    for(const u of g.units){const [x,y]=toPixel(u.x,u.y);drawUnitMark(x,y,u.type,Math.max(3,r*.75),'#24384c',color,false,u.angle)}
   }
 }
 function draw(){
   if(dirty)drawMap();
   gc.drawImage(bg,0,0,W,H);
   if(picks[0]&&picks[1]){
-    drawLink(...picks.map(k=>toPixel(...atlas[k].cities[0].slice(1,3))),'#ffdd82');
+    drawLink(...picks.map(k=>toPixel(...atlas[k].cities[0].slice(1,3))),allies(world,...picks)?'#4ec4ac':'#ffdd82');
   }
   drawGarrisons();
   for(const s of world.wars)drawBattle(s);

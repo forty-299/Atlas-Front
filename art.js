@@ -21,16 +21,17 @@ const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+lineArt[k]
 document.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.i)));
 // Compact field manual silhouettes. Each shape is also used on the map.
 const sprites=[
-  // Infantry helmet with strap and band
-  'M11 27V23C11 12 20 6 30 6h3V4h5v3q14 3 15 17l4 4-5 2-16 1-2 7-6 1-5-4-1-4-13-1-2-2ZM15 21l33-2v2l-33 2ZM28 30h4l-1 5-3-1Z',
-  'M5 24l6-6h11l-2-2H14l4-6h7V7h-3V5h13v2h-6v3h10l4 2h13v-1h6v4h-6v-1H43l-3 4h9l8 6ZM3 26h53l-2 5-7 5H12l-8-6ZM11 28a3 3 0 1 0 .01 0M21 28a3 3 0 1 0 .01 0M31 28a3 3 0 1 0 .01 0M41 28a3 3 0 1 0 .01 0M49 28h2l-5 5z',
-  'M54 3l-4 10-7 7 3 15-4 2-10-12-10 5-1 7-3 1-3-7-8-4 1-2 8-1 8-9-15-6 2-3 21 2 12-5ZM43 9l-5 5 2 1 5-5Z',
-  'M4 31h9l10-8-4-5 8-4 4 2L52 5l1-2 7-2 2 5-8 3-1-1-21 12 6 3-2 5H17L7 35H2ZM20 28a9 9 0 1 0 18 0 9 9 0 1 0-18 0M25 28a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
-  'M7 20l5-10h12V3h3v7h13l8 2 7 8ZM8 22h45l4 11H4Zm12 2v4h20v-4ZM2 34h58v3H2Z',
-  'M12 25l4-10 22-9L53 3l-9 9-21 11-4 5ZM13 22l-9 7 7 1 2 6 8-10ZM38 15l-1 9-6-6M30 8l-6-5-5 9M4 36h5l-6 3Z',
-  'M3 23h37l6-3h15l-7 11H9ZM13 21v-4h7v-5h5V7h3V2h2v5h5v4h-3v4h7v6ZM42 18v-3h5l7-3 1 2-6 2v2ZM3 34l10-2 10 2 9-2 10 2 9-2 10 2v3l-9-2-10 2-10-2-10 2-9-2-10 2Z',
-  'M16 3h4v34h-4ZM22 4h28l-7 8 7 9H22Z',
-  'M28 6h7V1h-7ZM28 39h7v-6h-7ZM12 18h7v4h-7ZM45 18h7v4h-7ZM32 5a15 15 0 1 0 .01 0M32 8a12 12 0 1 0 .01 0M32 15a5 5 0 1 0 .01 0'
+  // Simple readable silhouettes at both toolbar and map scale.
+  'M32 3a6 6 0 1 0 .01 0M23 17h18l6 12-5 3-5-9v15h-5V28h-3v10h-5V23l-5 9-5-3z',
+  'M10 13h44v22H10zM15 18h34v12H15zM22 8h18v11H22zM40 11h19v5H40z',
+  'M32 1l3 9 2 10 20 12-1 4-19-5v4l7 3v2l-12-2-12 2v-2l7-3v-4L8 36l-1-4 20-12 2-10z',
+  'M7 26h35v6H7zM19 23l4-6 30-14 3 6-28 14zM14 25a7 7 0 1 0 0 14 7 7 0 1 0 0-14M18 29a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
+  'M7 5h9v9h9V5h14v9h9V5h9v33H7zM26 25h12v13H26z',
+  'M13 28l7-12L48 2l8 2-3 9-27 20-8 1-7 6 1-10z',
+  'M5 23h54l-10 13H15zM20 14h24v8H20zM29 5h6v9h-6z',
+  'M17 3h4v35h-4zM23 4h28l-8 10 8 10H23z',
+  'M29 2h6v8h-6zM29 30h6v8h-6zM12 17h10v6H12zM42 17h10v6H42zM32 7a13 13 0 1 0 .01 0M32 12a8 8 0 1 0 .01 0',
+  'M32 4L63 29l-10-1-6 6-6-5-9 8-9-8-6 5-6-6L1 29z'
 ];
 const symbol=k=>'<svg class="unit" viewBox="0 0 64 40" aria-hidden="true"><path fill-rule="evenodd" d="'+sprites[k]+'"/></svg>';
 function flagArt(code){

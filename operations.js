@@ -81,7 +81,7 @@ function assign(s,x,y,side,type){
 // Player convenience only: choose the nearest legal game-grid placement.
 // Keep the exact same rules as a manually placed base.
 function quickDeploy(s,side,type,x,y){
-  if(!Number.isInteger(type)||type<0||type>6)return {error:'Choose a unit'};
+  if(!Number.isInteger(type)||type<0||(type>6&&type!==9))return {error:'Choose a unit'};
   if(s.win>=0)return {error:'Battle over'};
   if(s.bases.length>=300)return {error:'Base limit reached'};
   const sign=side?-1:1;
