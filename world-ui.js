@@ -1,6 +1,6 @@
 'use strict';
 const $=k=>document.getElementById(k),WORLD_SAVE='forty.world.sandbox.1',speeds=[.25,.5,1,2,4,8];
-let world=freshWorld(),picks=[null,null],next=0,focus=0,team=0,tool=7,speed=1,playing=false,modal=false,saveOK=true;
+let world=freshWorld(),picks=[null,null],next=0,focus=0,team=0,tool=7,speed=1,playing=true,modal=false,saveOK=true;
 let intervening=false,peaceTool=null,diplomacyTarget=null;
 let lastSave=0,lastUI=0,lastTick=performance.now(),lag=0,toastId,drawNext=true,needSave=false;
 let settings={labels:true,cities:true,provinces:true,grid:true,follow:true,allianceView:false,density:.64,rate:1,sound:true};
@@ -21,7 +21,7 @@ function save(){
 function load(){
   try{
     let data=JSON.parse(localStorage.getItem(WORLD_SAVE));if(!data)return false;
-    world=unpackWorld(data.world);settings={...settings,...data.settings};delete settings.quickStart;speed=data.speed;focus=data.focus;team=data.team;tool=data.tool;
+    world=unpackWorld(data.world);playing=false;settings={...settings,...data.settings};delete settings.quickStart;speed=data.speed;focus=data.focus;team=data.team;tool=data.tool;
     next=data.next;picks=(data.picks||[null,null]).map(k=>k?owner(k):null);if(picks[0]&&picks[0]===picks[1])picks[1]=null;
     if(data.global)return false;
     view=data.view;return true;
@@ -211,18 +211,20 @@ function peaceDialog(s){
 }
 function eventText(e){
   const n=e.codes.map(name);
-  return e.kind==='money'?n[0]+' treasury edited':e.kind==='alliance'?n.join(' and ')+' joined an alliance':e.kind==='leave'?n[0]+' left an alliance':e.kind==='war'?n.join(' and ')+' entered a war':e.kind==='peace'?n.join(' and ')+' made peace':n[0]+' annexed '+n[1];
+  return e.kind==='justify'?n[0]+' began a fictional justification against '+n[1]:e.kind==='cancel'?'Justification cancelled: '+n.join(' / '):e.kind==='ai-war'?n[0]+' completed AI justification and declared war on '+n[1]:e.kind==='money'?n[0]+' treasury edited':e.kind==='alliance'?n.join(' and ')+' joined an alliance':e.kind==='leave'?n[0]+' left an alliance':e.kind==='war'?n.join(' and ')+' entered a war':e.kind==='peace'?n.join(' and ')+' made peace':n[0]+' annexed '+n[1];
 }
 function warsMenu(){
   pop('World history','<small class="label">Active wars · '+world.wars.length+'</small>'+
     (world.wars.map(s=>'<div class="historyRow"><button class="warLink" data-war="'+s.id+'"><b>'+s.codes.map(k=>name(owner(k))).join(' vs ')+'</b><small>'+fmt(s.time)+'</small></button><button data-peace="'+s.id+'">Peace</button></div>').join('')||'<p>The world is at peace. Select countries to change their relations.</p>')+
-    btn('more','Diplomacy',true)+btn('alliancesMenu','Alliances')+
+    btn('more','Diplomacy',true)+btn('alliancesMenu','Alliances')+btn('toggleAI',world.ai.enabled?'Pause AI politics':'Enable AI politics')+
+    '<small class="label">AI justifications · '+world.ai.plans.length+'</small>'+
+    (world.ai.plans.map(p=>'<p class="report">'+name(p.a)+' against '+name(p.b)+' · '+Math.max(0,Math.ceil(p.ready-world.time))+'s remaining</p>').join('')||'<p>No pending justifications.</p>')+
     '<small class="label">Diplomatic history</small>'+
     (world.diplomaticEvents.map(e=>'<p class="report">'+eventText(e)+' · '+fmt(e.time)+'</p>').join('')||'<p>No diplomatic events yet.</p>')+
     (world.reports.length?'<small class="label">War results</small>'+world.reports.map(r=>'<p class="report">'+outcome(r)+' · '+fmt(r.duration)+'</p>').join(''):''));
   document.querySelectorAll('[data-war]').forEach(b=>b.onclick=()=>{const s=world.wars.find(w=>w.id===+b.dataset.war);close();enter(s)});
   document.querySelectorAll('[data-peace]').forEach(b=>b.onclick=()=>peaceDialog(world.wars.find(w=>w.id===+b.dataset.peace)));
-  $('more').onclick=()=>{close();overview()};$('alliancesMenu').onclick=allianceMenu;
+  $('more').onclick=()=>{close();overview()};$('alliancesMenu').onclick=allianceMenu;$('toggleAI').onclick=()=>{world.ai.enabled=!world.ai.enabled;save();warsMenu()};
 }
 function allianceMenu(){
   const list=world.alliances.map((g,i)=>'<section class="allianceCard"><h3><span style="color:'+allianceColor(g)+'">●</span> Alliance '+(i+1)+' · '+g.length+' members</h3>'+g.map(k=>'<div>'+flagArt(k)+'<b>'+name(k)+'</b><button data-leave="'+k+'">Leave</button></div>').join('')+'</section>').join('');
@@ -236,8 +238,8 @@ function inspectNation(key){
   key=owner(key);if(!key)return;
   focus=0;intervening=false;peaceTool=null;diplomacyTarget=null;picks=[key,null];next=1;
   hud();refreshArea();invalidate();save();
-  const battle=warAt(world,key),group=allianceOf(world,key),counts=savedCounts(world,key)||[0,0];
-  pop(name(key)+' · Politics','<div class="countrySummary">'+flagArt(key)+'<div><strong>'+name(key)+'</strong><small>'+(battle?'At war':group?'Alliance member':'Independent · at peace')+' · '+territoriesOf(world,key).length+' territories</small></div></div>'+
+  const battle=warAt(world,key),group=allianceOf(world,key),counts=savedCounts(world,key)||[0,0],plan=world.ai.plans.find(p=>p.a===key);
+  pop(name(key)+' · Politics','<div class="countrySummary">'+flagArt(key)+'<div><strong>'+name(key)+'</strong><small>'+(battle?'At war':group?'Alliance member':'Independent · at peace')+' · '+territoriesOf(world,key).length+' territories</small></div></div>'+(plan?'<p>AI justification: '+name(plan.b)+' · '+Math.max(0,Math.ceil(plan.ready-world.time))+'s remaining</p>':'')+
     '<label>Money (fictional credits)<input id="moneyValue" type="number" min="0" max="1000000000000" step="1" value="'+treasury(world,key)+'"></label>'+btn('setMoney','Set money')+
     '<small class="label">Diplomatic actions</small>'+
     (!battle?btn('nationWar','Declare war',true):btn('nationPeace','Make peace',true)+btn('nationObserve','Observe war'))+
@@ -304,10 +306,10 @@ function menu(){
   $('stay').onclick=close;$('newBattle').onclick=()=>{close();overview()};
   $('list').onclick=warsMenu;$('menuAlliances').onclick=allianceMenu;$('modes').onclick=modes;$('guide').onclick=guide;$('options').onclick=()=>options();
   $('fresh').onclick=()=>{pop('Reset world?','<p>This clears alliances, diplomatic history, wars, saved troops and forts, results and territory changes on this world map. Your other modes are unaffected.</p>'+btn('cancel','Keep this world',true)+btn('confirm','Reset world'));
-    $('cancel').onclick=close;$('confirm').onclick=()=>{playing=false;world=freshWorld();focus=0;close();overview()}};
+    $('cancel').onclick=close;$('confirm').onclick=()=>{playing=true;world=freshWorld();focus=0;close();overview()}};
 }
 function guide(){
-  pop('How to play','<p><strong>You are the observer.</strong> No nation belongs to you. Tap a country to inspect politics, edit its fictional treasury or choose a diplomatic action. Declare war selects that country as the attacker; choose a target and confirm. Selection alone never starts a war. Money is editable sandbox currency; placement remains free. Choose Forces when a country is at peace to place, move or patrol its standing game pieces.</p><p><strong>Alliances.</strong> Allied nations remain separate; you can view alliance blocs on the map and see all members in the alliance list. Countries can leave at any time. An ally does not automatically join a conflict.</p><p><strong>Observe or intervene.</strong> Wars run independently. Use Wars and history to watch any active war, or make peace. Tool buttons let you optionally intervene on either side. Set Stop intervening to return to observation. Each country currently fights on one front at a time. Water crossings use abstract transfer slots: ships and aircraft allow more simultaneous transfers, while other game pieces must wait for smaller groups to finish.</p><p>Conquered land joins one sovereign. Surviving troops and forts retain their locations between wars. Peace ends a war without annexing land. All diplomatic changes are saved locally.</p><p>Pinch or scroll to zoom. Drag to pan. Space pauses the world.</p><small>Forty Studios · fictional political sandbox. Illustrative borders from Natural Earth via QGIS.</small>'+btn('gotIt','Back to map',true));
+  pop('How to play','<p><strong>You are the observer.</strong> No nation belongs to you. Tap a country to inspect politics, edit its fictional treasury or choose a diplomatic action. Declare war selects that country as the attacker; choose a target and confirm. AI nations develop and justify fictional conflicts against neighbors before declaring; you can disable AI politics in World history. Your declarations are instant after choosing a target. Selection alone never starts a war. Money is editable sandbox currency; placement remains free. Choose Forces when a country is at peace to place, move or patrol its standing game pieces.</p><p><strong>Alliances.</strong> Allied nations remain separate; you can view alliance blocs on the map and see all members in the alliance list. Countries can leave at any time. An ally does not automatically join a conflict.</p><p><strong>Observe or intervene.</strong> Wars run independently. Use Wars and history to watch any active war, or make peace. Tool buttons let you optionally intervene on either side. Set Stop intervening to return to observation. Each country currently fights on one front at a time. Water crossings use abstract transfer slots: ships and aircraft allow more simultaneous transfers, while other game pieces must wait for smaller groups to finish.</p><p>Conquered land joins one sovereign. Surviving troops and forts retain their locations between wars. Peace ends a war without annexing land. All diplomatic changes are saved locally.</p><p>Pinch or scroll to zoom. Drag to pan. Space pauses the world.</p><small>Forty Studios · fictional political sandbox. Illustrative borders from Natural Earth via QGIS.</small>'+btn('gotIt','Back to map',true));
   $('gotIt').onclick=close;
 }
 function options(layers=false){
@@ -315,10 +317,10 @@ function options(layers=false){
   if(!layers)list.push(['follow','Zoom to new wars'],['sound','Sound effects']);
   const select=(id,title,opts)=>'<label>'+title+'<select id="'+id+'">'+opts.map(([v,t])=>'<option value="'+v+'" '+(settings[id]===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>';
   pop(layers?'Map layers':'Settings',list.map(([id,t])=>'<label class="check"><input id="'+id+'" type="checkbox" '+(settings[id]?'checked':'')+'>'+t+'</label>').join('')+
-    (layers?'':select('density','Starting bases for new countries',[[.35,'Sparse'],[.64,'Standard'],[1,'Dense']])+select('rate','Troop production',[[.5,'0.5×'],[1,'1×'],[1.5,'1.5×'],[2,'2×']]))+btn('apply','Apply',true));
+    (layers?'':'<label class="check"><input id="autoPolitics" type="checkbox" '+(world.ai.enabled?'checked':'')+'>Independent AI nations</label>'+select('density','Starting bases for new countries',[[.35,'Sparse'],[.64,'Standard'],[1,'Dense']])+select('rate','Troop production',[[.5,'0.5×'],[1,'1×'],[1.5,'1.5×'],[2,'2×']]))+btn('apply','Apply',true));
   $('apply').onclick=()=>{
     list.forEach(([id])=>settings[id]=$(id).checked);
-    if(!layers){settings.density=+$('density').value;settings.rate=+$('rate').value;world.wars.forEach(s=>s.rate=settings.rate)}
+    if(!layers){world.ai.enabled=$('autoPolitics').checked;settings.density=+$('density').value;settings.rate=+$('rate').value;world.wars.forEach(s=>s.rate=settings.rate)}
     close();save();invalidate();
   };
 }
@@ -403,7 +405,7 @@ function loop(now){
     lag+=dt*speed;
     const budget=performance.now()+20;
     while(lag>=.05&&playing){
-      runWorld(world,endWar);lag-=.05;drawNext=true;needSave=true;
+      const diplomaticChange=runWorld(world,endWar,true);if(diplomaticChange){hud();invalidate()}lag-=.05;drawNext=true;needSave=true;
       if(performance.now()>budget){lag=Math.min(.2,lag);break}
     }
   }

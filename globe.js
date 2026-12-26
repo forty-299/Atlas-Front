@@ -1,7 +1,7 @@
 'use strict';
 // A world contains independent battlefields, each attached to its geographic coordinates.
 function freshWorld(){
-  return {time:0,owners:Object.fromEntries(powers.map(k=>[k,k])),wars:[],reports:[],serial:0,garrisons:{},alliances:[],diplomaticEvents:[],treasuries:{}};
+  return {time:0,owners:Object.fromEntries(powers.map(k=>[k,k])),wars:[],reports:[],serial:0,garrisons:{},alliances:[],diplomaticEvents:[],treasuries:{},ai:freshAI()};
 }
 // The source country polygons remain immutable. Political identities are
 // sovereign owners, and all their territories form one contiguous or
@@ -102,21 +102,27 @@ function savedCounts(world,key){
 // Peacetime movements are abstract map animations, not geographic routing.
 // Only existing fictional game pieces move. Buildings never move.
 const peaceGeometry=new Map();
-function insideTerritory(world,key,x,y){
+function territoryShapes(world,key){
+  const out=[];
   for(const code of territoriesOf(world,key)){
     if(!peaceGeometry.has(code))peaceGeometry.set(code,atlas[code].shapes.map(arr=>({...bounds(arr),arr})));
-    for(const b of peaceGeometry.get(code)){
-      if(x<b.a||x>b.c||y<b.b||y>b.d)continue;
-      let inside=false,arr=b.arr;
-      for(let i=0,j=arr.length-2;i<arr.length;j=i,i+=2){
-        const a=arr[i],c=arr[j],d=arr[i+1],e=arr[j+1];
-        if((d>y)!==(e>y)&&x<(c-a)*(y-d)/(e-d)+a)inside=!inside;
-      }
-      if(inside)return true;
+    out.push(...peaceGeometry.get(code));
+  }
+  return out;
+}
+function insideShapes(shapes,x,y){
+  for(const b of shapes){
+    if(x<b.a||x>b.c||y<b.b||y>b.d)continue;
+    let inside=false,arr=b.arr;
+    for(let i=0,j=arr.length-2;i<arr.length;j=i,i+=2){
+      const a=arr[i],c=arr[j],d=arr[i+1],e=arr[j+1];
+      if((d>y)!==(e>y)&&x<(c-a)*(y-d)/(e-d)+a)inside=!inside;
     }
+    if(inside)return true;
   }
   return false;
 }
+function insideTerritory(world,key,x,y){return insideShapes(territoryShapes(world,key),x,y)}
 function addStandingForce(world,key,type,x,y){
   key=sovereign(world,key);
   if(!key||warAt(world,key))return 'Choose a country at peace';
@@ -151,7 +157,8 @@ function stopPeaceOrders(world,key){
 }
 function updatePeaceOrders(world,dt){
   for(const [key,g] of Object.entries(world.garrisons||{})){
-    if(warAt(world,key))continue;
+    if(!g.units.some(u=>u.order)||warAt(world,key))continue;
+    const shapes=territoryShapes(world,key);
     for(const u of g.units){
       const o=u.order;if(!o)continue;
       const dx=o.x-u.x,dy=o.y-u.y,d=Math.hypot(dx,dy),step=.22*dt;
@@ -162,11 +169,103 @@ function updatePeaceOrders(world,dt){
       }
       const x=u.x+dx/d*step,y=u.y+dy/d*step;
       // Stop at an incompatible map tile rather than teleport through it.
-      const valid=u.type===6?waterAt(x,y):insideTerritory(world,key,x,y);
+      const valid=u.type===6?waterAt(x,y):insideShapes(shapes,x,y);
       if(!valid){delete u.order;continue}
       u.angle=Math.atan2(dy,dx);u.x=x;u.y=y;
     }
   }
+}
+// Deterministic, lightweight fictional national behavior. Borders determine
+// diplomatic neighbors only; no real military, economic or strategic data.
+function freshAI(){return {enabled:true,rng:719391,cursor:0,nextAt:1,planAt:9,plans:[],cooldowns:{}}}
+function npcRand(ai){ai.rng=(Math.imul(ai.rng,1664525)+1013904223)>>>0;return ai.rng/4294967296}
+function neighborSovereigns(world,key){
+  const root=sovereign(world,key);
+  if(!root||typeof gameNeighbors==='undefined')return [];
+  return [...new Set(territoriesOf(world,root).flatMap(k=>gameNeighbors[k]||[]).map(k=>sovereign(world,k)))].filter(k=>k&&k!==root);
+}
+function npcLandPoint(world,key){
+  const shapes=territoryShapes(world,key).sort((a,b)=>b.area-a.area),shape=shapes[0];
+  if(!shape)return null;
+  for(let i=0;i<16;i++){
+    const x=shape.a+(shape.c-shape.a)*npcRand(world.ai),y=shape.b+(shape.d-shape.b)*npcRand(world.ai);
+    if(insideShapes(shapes,x,y))return {x,y};
+  }
+  const [_,x,y]=atlas[key].cities[0];return insideShapes(shapes,x,y)?{x,y}:null;
+}
+function npcStage(world,key,other){
+  const from=npcLandPoint(world,key),b=areaFor(other)[0];
+  if(!from||!b)return;
+  // A coarse visual staging point in the direction of another game region.
+  // This is not a route solver or an optimized military location.
+  const tx=(b.a+b.c)/2,ty=(b.b+b.d)/2,shapes=territoryShapes(world,key);
+  let pt=from;
+  for(let n=1;n<=16;n++){
+    const x=from.x+(tx-from.x)*n/16,y=from.y+(ty-from.y)*n/16;
+    if(!insideShapes(shapes,x,y))break;pt={x,y};
+  }
+  issuePeaceOrder(world,key,pt.x,pt.y,false);
+}
+function npcBuild(world,key){
+  world.treasuries??={};world.treasuries[key]=Math.min(MAX_CREDITS,treasury(world,key)+12);
+  if(warAt(world,key))return;
+  const g=world.garrisons[key];
+  // All nations can develop without spawning unbounded objects.
+  if((g?.bases.length||0)<7&&treasury(world,key)>=30){
+    const p=npcLandPoint(world,key);
+    if(p){
+      const types=[0,0,1,4,2,3,5,9],type=!g?.bases.length?0:types[Math.floor(npcRand(world.ai)*types.length)];
+      if(!addStandingForce(world,key,type,p.x,p.y))world.treasuries[key]-=30;
+    }
+  }else if(g&&g.units.length<16&&treasury(world,key)>=10&&g.bases.length){
+    const bases=g.bases.filter(b=>b.type!==4&&b.type!==6);
+    if(bases.length){
+      const b=bases[Math.floor(npcRand(world.ai)*bases.length)];
+      if(insideTerritory(world,key,b.x,b.y)){
+        g.units.push({x:b.x,y:b.y,type:b.type,hp:classes[b.type][4],angle:0,cd:0,phase:0});world.treasuries[key]-=10;
+      }
+    }
+  }else if(g&&g.units.length&&npcRand(world.ai)<.1&&!g.units.some(u=>u.order)){
+    const p=npcLandPoint(world,key);if(p)issuePeaceOrder(world,key,p.x,p.y,true);
+  }
+}
+function npcTick(world){
+  const ai=world.ai??(world.ai=freshAI());
+  if(!ai.enabled||world.time<ai.nextAt)return false;
+  ai.nextAt=world.time+2;
+  const nations=powers.filter(k=>sovereign(world,k)===k);
+  if(!nations.length)return false;
+  // Bounded round-robin budget: every living nation is visited.
+  for(let n=0;n<Math.min(8,nations.length);n++)npcBuild(world,nations[(ai.cursor++)%nations.length]);
+  ai.cursor%=nations.length;
+  let changed=false;
+  ai.plans=ai.plans.filter(plan=>{
+    if(sovereign(world,plan.a)!==plan.a||sovereign(world,plan.b)!==plan.b||canStart(world,plan.a,plan.b)||!neighborSovereigns(world,plan.a).includes(plan.b)){
+      diplomaticEvent(world,'cancel',[plan.a,plan.b]);changed=true;return false;
+    }
+    if(world.time>=plan.ready&&world.wars.length<4){
+      if(startConflict(world,plan.a,plan.b)){
+        diplomaticEvent(world,'ai-war',[plan.a,plan.b]);changed=true;return false;
+      }
+    }
+    return true;
+  });
+  if(world.time>=ai.planAt&&ai.plans.length<3&&world.wars.length<4){
+    ai.planAt=world.time+12;
+    const busy=new Set(ai.plans.flatMap(p=>[p.a,p.b]));
+    const eligible=nations.filter(k=>!busy.has(k)&&!warAt(world,k)&&(ai.cooldowns[k]||0)<=world.time);
+    // Random game diplomacy, not target scoring. Filter only by the map's
+    // neighbor graph, alliance state, existing wars and cooldown.
+    const pairs=eligible.flatMap(a=>neighborSovereigns(world,a).filter(b=>eligible.includes(b)&&!canStart(world,a,b)).map(b=>[a,b]));
+    if(pairs.length){
+      const [a,b]=pairs[Math.floor(npcRand(ai)*pairs.length)];
+      ai.plans.push({a,b,start:world.time,ready:world.time+24});
+      if(!world.garrisons[a]?.units.length)npcBuild(world,a);
+      if(!world.garrisons[b]?.units.length)npcBuild(world,b);
+      npcStage(world,a,b);diplomaticEvent(world,'justify',[a,b]);changed=true;
+    }
+  }
+  return changed;
 }
 function restoreGarrison(world,s,side){
   const key=s.codes[side],g=world.garrisons[key];
@@ -232,16 +331,18 @@ function resolveConflict(world,s){
     normalizeOwners(world);normalizeAlliances(world);
   }
   diplomaticEvent(world,win===2?'peace':'annexation',win===2?result.codes:[result.owners[win],result.codes[1-win]]);
+  if(world.ai){for(const k of result.owners)world.ai.cooldowns[k]=world.time+45;}
   world.wars.splice(world.wars.indexOf(s),1);world.reports.unshift(result);
   if(world.reports.length>48)world.reports.pop();
   return result;
 }
-function runWorld(world,onEnd){
+function runWorld(world,onEnd,autonomous=false){
   world.time+=.05;updatePeaceOrders(world,.05);
   for(let j=world.wars.length-1;j>=0;j--){
     const s=world.wars[j];stepFront(s);
     if(s.win!==-1){const result=resolveConflict(world,s);if(onEnd)onEnd(result)}
   }
+  return autonomous?npcTick(world):false;
 }
 function cleanUnit({goal,...unit}){return unit}
 const keepFields=['id','codes','territories','density','seed','rng','time','ticks','serial','cool','captured','kills','rally','towns','totals','nextPlan','peak','rate','unitLimit','worldTransfers'];
@@ -264,7 +365,7 @@ function unpackWorld(data){
     if(n!==pressure.length)throw Error('Invalid pressure field');
     return s;
   });
-  const world={...data,wars,owners:{...data.owners},garrisons:data.garrisons||{},treasuries:data.treasuries||{}};
+  const world={...data,wars,owners:{...data.owners},garrisons:data.garrisons||{},treasuries:data.treasuries||{},ai:{...freshAI(),...(data.ai||{})}};
   normalizeOwners(world);normalizeAlliances(world);
   // Preserve legacy saves; if an older alias appears, merge it exactly once.
   for(const [key,g] of Object.entries(world.garrisons)){

@@ -1,5 +1,5 @@
 # Atlas Front · World Command
-**Forty Studios — v7: Country Politics**
+**Forty Studios — v8: Independent Nations**
 
 [Play online for free](https://forty-299.github.io/Atlas-Front/)
 
@@ -9,6 +9,7 @@ You are the observer of a fictional political world. Select countries, form alli
 - Tap a country for its political inspector and editable fictional treasury. Declare war selects the attacker first; pick an opponent and confirm.
 - Abstract transport slots make game pieces cross in groups.
 - View diplomatic history, create and leave alliances, and make peace.
+- Independent fictional nations develop and prepare game pieces, then justify conflicts with land neighbors for 24 simulation seconds before declaring. The observer can disable AI politics. No real-world political or military data is used.
 - Persistent standing forces, move and patrol orders, stationary forts.
 - Larger directional troop symbols with distinct fighter and bomber silhouettes.
 - Pause, speed controls, zoom, locally saved worlds, and optional battle intervention.
@@ -16,7 +17,7 @@ You are the observer of a fictional political world. Select countries, form alli
 
 ## Offline play
 
-[Download Atlas Front v7](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v7.zip), extract and open `index.html` in a modern browser. No install required. Online and offline saves belong to their own browser origins.
+[Download Atlas Front v8](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v8.zip), extract and open `index.html` in a modern browser. No install required. Online and offline saves belong to their own browser origins.
 
 ## Credits
 
