@@ -22,7 +22,7 @@ document.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegi
 // Compact field manual silhouettes. Each shape is also used on the map.
 const sprites=[
   // Simple readable silhouettes at both toolbar and map scale.
-  'M32 2c-7 0-12 5-12 12v5h24v-5C44 7 39 2 32 2zM22 21h20l4 11-7 5-7-4-7 4-7-5zM25 24h14v4H25z',
+  'M32 1c-7 0-11 5-11 11v2h22v-2C43 6 39 1 32 1zM25 16h14l-3 4h-8zM25 22h14q5 0 9 3l5 7-6 3-7-7-1 11h-6l-1-10-1 10h-6l-1-11-7 7-6-3 5-7q4-5 9-5z',
   'M14 11h8v27h-8zM42 11h8v27h-8zM24 13h16v23H24zM26 15h12v13H26zM29 1h6v14h-6zM27 17h10v9H27z',
   'M32 1l3 9 2 10 20 12-1 4-19-5v4l7 3v2l-12-2-12 2v-2l7-3v-4L8 36l-1-4 20-12 2-10z',
   'M28 1h8v18h8v11H20V19h8zM15 19h7v15h-7zM42 19h7v15h-7zM24 32h16v6H24z',

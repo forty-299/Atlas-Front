@@ -1,10 +1,14 @@
 # Atlas Front · World Command
 
-**Forty Studios — v26: Civil Wars and Coups**
+**Forty Studios — v27: Infantry Icons**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v26 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v26.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v27 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v27.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
+
+## New in v27
+
+- Redesigned the infantry pictogram with a recognizable helmet, shoulders, arms and separated boots. The same high-contrast directional silhouette is used on map pieces and unit controls; no balance or movement rules changed.
 
 ## New in v26
 
@@ -57,7 +61,8 @@ You are the observer of a fictional political world. Select countries, form alli
 
 | Edition | Download |
 |---|---|
-| Latest v26 | [Atlas-Front-v26.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v26.zip) |
+| Latest v27 | [Atlas-Front-v27.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v27.zip) |
+| Previous v26 | [Atlas-Front-v26.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v26.zip) |
 | Previous v25 | [Atlas-Front-v25.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v25.zip) |
 | Previous v24 | [Atlas-Front-v24.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v24.zip) |
 | Previous v23 | [Atlas-Front-v23.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v23.zip) |
