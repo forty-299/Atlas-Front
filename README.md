@@ -1,10 +1,15 @@
 # Atlas Front · World Command
 
-**Forty Studios — v24: Journal Search & Export**
+**Forty Studios — v25: Revolts and Flags**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v24 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v24.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v25 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v25.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
+
+## New in v25
+
+- Real flag artwork for all 238 named country/territory codes, including 196 playable nations, packaged offline in every game mode (no country-letter emoji fallback).
+- Menu → Revolts and flags: trigger a fictional government change or restore an occupied territory’s independence, with a unique procedurally generated flag, a new government name and map color, history and checkpoint persistence. Automatic revolts can occur after a few simulated minutes and are optional. Active wars are unchanged. Current map resolution supports whole-territory independence, not subdivision secession.
 
 ## New in v24
 
@@ -45,7 +50,8 @@ You are the observer of a fictional political world. Select countries, form alli
 
 | Edition | Download |
 |---|---|
-| Latest v24 | [Atlas-Front-v24.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v24.zip) |
+| Latest v25 | [Atlas-Front-v25.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v25.zip) |
+| Previous v24 | [Atlas-Front-v24.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v24.zip) |
 | Previous v23 | [Atlas-Front-v23.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v23.zip) |
 | Previous v22 | [Atlas-Front-v22.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v22.zip) |
 | Previous v21 | [Atlas-Front-v21.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v21.zip) |
@@ -58,4 +64,4 @@ Extract the ZIP, then open `index.html` in a modern browser. No install required
 
 ## Credits
 
-Forty Studios. Illustrative world geography and the added visual lakes, shared administrative lines and place labels are derived from [Natural Earth](https://www.naturalearthdata.com/) public-domain map data; Inter and Barlow fonts are distributed under the included SIL Open Font Licenses. All political events, wars, units and outcomes are fictional game abstractions.
+Forty Studios. Illustrative world geography and the added visual lakes, shared administrative lines and place labels are derived from [Natural Earth](https://www.naturalearthdata.com/) public-domain map data; Inter and Barlow fonts are distributed under the included SIL Open Font Licenses. Country flag icons from [flag-icons v7.9.0](https://github.com/lipis/flag-icons), MIT license included in FLAG-ART-LICENSE.txt. All political events, wars, units and outcomes are fictional game abstractions.

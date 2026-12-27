@@ -10,6 +10,7 @@ const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60
 const name=k=>displayNationName(world,k);
 const owner=k=>sovereign(world,k);
 const fullName=k=>name(owner(k)||k);
+const worldFlag=k=>revoltFlagSVG(revoltFlag(world,k))||flagArt(k);
 const escapeLabel=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const btn=(id,text,primary=false)=>'<button id="'+id+'"'+(primary?' class="primary"':'')+'>'+text+'</button>';
 function invalidate(){dirty=drawNext=true}
@@ -90,7 +91,7 @@ function hud(){
     $('types').hidden=false;$('intervene').textContent=intervening?'Stop intervening':'Intervene';$('intervene').setAttribute('aria-pressed',intervening);
     for(let i=0;i<2;i++){
       const k=s.codes[i],el=$('army'+i);
-      el.innerHTML=flagArt(owner(k))+'<div><b>'+name(owner(k))+'</b><small></small></div>';
+      el.innerHTML=worldFlag(owner(k))+'<div><b>'+name(owner(k))+'</b><small></small></div>';
       el.classList.toggle('active',intervening&&team===i);el.setAttribute('aria-pressed',intervening&&team===i);
     }
     [...$('types').children].forEach((el,i)=>{el.classList.toggle('chosen',i===tool);el.setAttribute('aria-pressed',tool===i)});
@@ -180,7 +181,7 @@ function picker(onPick=null){
     const str=$('filter').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
     const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const keys=powers.filter(k=>owner(k)===k&&territoriesOf(world,k).some(t=>norm(name(t)+' '+atlas[t].name+' '+atlas[t].cities[0][0]+' '+t).includes(str)));
-    $('searchList').innerHTML=keys.map(k=>'<button data-code="'+k+'">'+flagArt(owner(k))+fullName(k)+'<small>'+(warAt(world,k)?'At war':allianceOf(world,k)?'Allied':savedCounts(world,k)?savedCounts(world,k).join(' bases · ')+' troops':atlas[k].cities[0][0])+'</small></button>').join('')||'<p>No matching country</p>';
+    $('searchList').innerHTML=keys.map(k=>'<button data-code="'+k+'">'+worldFlag(owner(k))+fullName(k)+'<small>'+(warAt(world,k)?'At war':allianceOf(world,k)?'Allied':savedCounts(world,k)?savedCounts(world,k).join(' bases · ')+' troops':atlas[k].cities[0][0])+'</small></button>').join('')||'<p>No matching country</p>';
     $('searchList').scrollTop=0;
   };
   $('filter').oninput=refresh;
@@ -197,6 +198,8 @@ function peaceDialog(s){
 }
 function eventText(e){
   const n=e.codes.map(name);
+  if(e.kind==='revolt-independence')return (e.newName||n[0])+' regained independence from '+(e.oldName||n[1]);
+  if(e.kind==='revolt-government')return (e.newName||n[0])+' replaced its government and adopted a new flag';
   if(e.kind==='transfer')return n[0]+' transferred '+(Number.isFinite(e.amount)?e.amount.toLocaleString():'—')+' fictional credits to '+n[1];
   if(e.kind==='alliance-name')return 'Alliance name: '+(e.before||'Default')+' → '+(e.after||'Default');
   return e.kind==='justify'?n[0]+' began a fictional justification against '+n[1]:e.kind==='cancel'?'Justification cancelled: '+n.join(' / '):e.kind==='ai-war'?n[0]+' completed AI justification and declared war on '+n[1]:e.kind==='money'?n[0]+' treasury '+(Number.isFinite(e.before)&&Number.isFinite(e.after)?e.before.toLocaleString()+' → '+e.after.toLocaleString()+' credits':'edited'):e.kind==='alliance'?n.join(' and ')+' joined an alliance':e.kind==='leave'?n[0]+' left an alliance':e.kind==='war'?n.join(' and ')+' entered a war':e.kind==='peace'?n.join(' and ')+' made peace':n[0]+' annexed '+n[1];
@@ -223,7 +226,7 @@ function ledgerMenu(bookmarksOnly=false){
    $('ledgerCount').textContent=filtered.length+' of '+rows.length+' nations';
    const entries=filtered.map(r=>{
      const b=document.createElement('button');b.className='ledgerRow';b.type='button';b.dataset.ledgerKey=r.key;
-     const flag=document.createElement('span');flag.innerHTML=flagArt(r.key);
+     const flag=document.createElement('span');flag.innerHTML=worldFlag(r.key);
      const ident=document.createElement('span');ident.className='ledgerIdentity';const title=document.createElement('strong');title.textContent=(r.bookmarked?'★ ':'')+r.name;
      const sub=document.createElement('small');sub.textContent=(r.alliance?r.allianceLabel:'Independent')+' · '+r.territories+' territor'+(r.territories===1?'y':'ies');ident.append(title,sub);
      const balance=document.createElement('span');balance.className='ledgerBalance';balance.textContent=r.credits.toLocaleString()+' credits';
@@ -239,7 +242,7 @@ function ledgerMenu(bookmarksOnly=false){
 function timelineMenu(key=null){
   pop(key?name(key)+' · Timeline':'Diplomacy timeline',
     '<p>Recent political events, newest first. The last 96 events are saved with your world.</p>'+
-    '<label>Event category<select id="eventCategory"><option value="all">All events</option><option value="alliance">Alliances</option><option value="economy">Treasury</option><option value="conflict">Conflict and peace</option></select></label>'+
+    '<label>Event category<select id="eventCategory"><option value="all">All events</option><option value="alliance">Alliances</option><option value="economy">Treasury</option><option value="conflict">Conflict and peace</option><option value="revolt">Revolts</option></select></label>'+
     '<small id="eventCount" role="status"></small><div id="timelineList" aria-label="Diplomacy events"></div>'+
     btn('timelineBack',key?'Back to country':'Back to world history',true));
   const render=()=>{
@@ -270,7 +273,7 @@ function allianceMenu(){
    return '<section class="allianceCard"><h3><span style="color:'+allianceColor(group)+'">●</span> '+escapeLabel(r.label)+' · '+r.members.length+' members</h3>'+
    '<div class="allianceTotals"><span>Combined credits <b>'+r.credits.toLocaleString()+'</b></span><span>Territories <b>'+r.territories+'</b></span></div>'+
    '<button data-rename-alliance="'+r.key+'">Rename alliance</button><button data-center-alliance="'+r.key+'">Focus alliance on map</button>'+
-   r.members.map(m=>'<div><button class="allianceInspect" data-inspect-alliance="'+m.key+'">'+flagArt(m.key)+'<span>'+escapeLabel(m.name)+'<small>'+m.credits.toLocaleString()+' credits</small></span></button><button data-leave="'+m.key+'">Leave</button></div>').join('')+'</section>';
+   r.members.map(m=>'<div><button class="allianceInspect" data-inspect-alliance="'+m.key+'">'+worldFlag(m.key)+'<span>'+escapeLabel(m.name)+'<small>'+m.credits.toLocaleString()+' credits</small></span></button><button data-leave="'+m.key+'">Leave</button></div>').join('')+'</section>';
   }).join('')||(rows.length?'<p>No matching alliances.</p>':'<p>No alliances yet. Select two countries and choose Form alliance.</p>');
   document.querySelectorAll('[data-center-alliance]').forEach(b=>b.onclick=()=>{
    const group=allianceOf(world,b.dataset.centerAlliance);if(!group)return;
@@ -307,7 +310,7 @@ function relationsMenu(key){
  function refresh(){
   const matches=filterNationRelations(rows,$('relationQuery').value,$('relationKind').value);
   $('relationMatches').textContent=matches.length+' of '+rows.length+' other nations';
-  $('relationResults').innerHTML=matches.map(r=>'<button class="ledgerRow" data-relation-key="'+r.key+'">'+flagArt(r.key)+'<span class="ledgerIdentity"><strong>'+escapeLabel(r.name)+'</strong><small>'+escapeLabel(r.allianceLabel||r.capital)+'</small></span><span class="relationBadge '+r.relation+'">'+labels[r.relation]+'</span></button>').join('')||'<p>No matching nations.</p>';
+  $('relationResults').innerHTML=matches.map(r=>'<button class="ledgerRow" data-relation-key="'+r.key+'">'+worldFlag(r.key)+'<span class="ledgerIdentity"><strong>'+escapeLabel(r.name)+'</strong><small>'+escapeLabel(r.allianceLabel||r.capital)+'</small></span><span class="relationBadge '+r.relation+'">'+labels[r.relation]+'</span></button>').join('')||'<p>No matching nations.</p>';
   $('relationResults').scrollTop=0;
  }
  $('relationQuery').oninput=refresh;$('relationKind').onchange=refresh;
@@ -391,11 +394,11 @@ function inspectNation(key){
   hud();refreshArea();invalidate();save();
   const bookmarked=observerBookmarks(world).includes(key);
   const battle=warAt(world,key),group=allianceOf(world,key),counts=savedCounts(world,key)||[0,0],plan=world.ai.plans.find(p=>p.a===key);
-  pop(name(key)+' · Politics','<div class="countrySummary">'+flagArt(key)+'<div><strong>'+name(key)+'</strong><small>'+(nationNameOverride(world,key)?'Original: '+escapeLabel(atlas[key].name)+' · ':'')+(battle?'At war':group?escapeLabel(allianceLabel(world,group)):'Independent · at peace')+' · '+territoriesOf(world,key).length+' territories</small></div></div>'+(plan?'<p>AI justification: '+name(plan.b)+' · '+Math.max(0,Math.ceil(plan.ready-world.time))+'s remaining</p>':'')+
+  pop(name(key)+' · Politics','<div class="countrySummary">'+worldFlag(key)+'<div><strong>'+name(key)+'</strong><small>'+(nationNameOverride(world,key)?'Original: '+escapeLabel(atlas[key].name)+' · ':'')+(battle?'At war':group?escapeLabel(allianceLabel(world,group)):'Independent · at peace')+' · '+territoriesOf(world,key).length+' territories</small></div></div>'+(plan?'<p>AI justification: '+name(plan.b)+' · '+Math.max(0,Math.ceil(plan.ready-world.time))+'s remaining</p>':'')+
     '<label>Money (fictional credits)<input id="moneyValue" type="number" min="0" max="1000000000000" step="1" value="'+treasury(world,key)+'"></label>'+btn('setMoney','Set money')+btn('nationTransfer','Transfer credits')+btn('nationName','Rename nation')+btn('nationColor','Map color · '+countryFill(key))+
     '<small class="label">Diplomatic actions</small>'+
     (!battle?btn('nationWar','Declare war',true):btn('nationPeace','Make peace',true)+btn('nationObserve','Observe war'))+
-    btn('nationAlliance','Form / join alliance')+(group?btn('nationLeave','Leave alliance'):'')+
+    btn('nationRevolt','Revolts and flags')+btn('nationAlliance','Form / join alliance')+(group?btn('nationLeave','Leave alliance'):'')+
     btn('nationForces',battle?'Place spawners':'Standing forces · '+counts[1]+' units')+
     btn('nationBookmark',bookmarked?'★ Remove bookmark':'☆ Bookmark nation')+btn('nationRelations','Diplomatic relations')+btn('nationHistory','Diplomatic timeline · '+diplomacyHistory(world,key).length)+btn('nationCenter','Center country')+btn('nationBack','Close'));
   $('nationName').onclick=()=>nationNameMenu(key);
@@ -406,6 +409,7 @@ function inspectNation(key){
   if($('nationPeace'))$('nationPeace').onclick=()=>peaceDialog(battle);
   if($('nationObserve'))$('nationObserve').onclick=()=>{close();enter(battle)};
   $('nationAlliance').onclick=()=>startTarget(key,'alliance');
+  $('nationRevolt').onclick=()=>revoltMenu(key);
   if($('nationLeave'))$('nationLeave').onclick=()=>{leaveAlliance(world,key);save();invalidate();inspectNation(key)};
   $('nationForces').onclick=()=>forcesMenu(key);
   $('nationBookmark').onclick=()=>{toggleBookmark(world,key);save();inspectNation(key)};
@@ -509,12 +513,52 @@ function journalMenu(message='',query='',order='newest'){
  };
  $('journalBack').onclick=menu;
 }
+function revoltMenu(selected=null){
+ const r=world.revolts;
+ pop('Revolts and flags','<p>Fictional political changes can happen while time runs. An occupied territory can regain independence; an existing sovereign can change government. Each event adopts an original generated flag. No active conflict is modified.</p>'+
+ '<label class="check"><input id="autoRevolts" type="checkbox" '+(r.enabled?'checked':'')+'>Automatic revolts</label><small>Checks occur every 2–3½ simulated minutes. '+(r.enabled?'Next check in '+Math.max(0,Math.ceil(r.nextAt-world.time))+'s.':'Automatic revolts paused.')+'</small>'+
+ '<label>Choose territory<input id="revoltSearch" type="search" placeholder="Search countries and territories" autocomplete="off"></label><div id="revoltOptions" aria-label="Revolt territories"></div>'+
+ '<div id="revoltPreview"></div>'+btn('revoltHistory','View revolt history · '+diplomacyHistory(world,null,'revolt').length)+btn('revoltBack',selected?'Back to country':'Back to menu'));
+ const query=$('revoltSearch'),options=$('revoltOptions'),preview=$('revoltPreview');
+ function renderPreview(key){
+  preview.replaceChildren();
+  if(!key)return;
+  const p=revoltOptions(world,key);
+  if(p.error){preview.textContent=p.error;return;}
+  const holder=document.createElement('section');holder.className='journalCard';
+  const title=document.createElement('strong');title.textContent=p.newName;
+  const flag=document.createElement('span');flag.innerHTML=revoltFlagSVG(p.flag);
+  const desc=document.createElement('p');desc.textContent=p.independence?'Regain independence from '+p.previous+'.':'Change government and adopt a new flag.';
+  const apply=document.createElement('button');apply.textContent='Confirm revolt';apply.className='primary';apply.onclick=()=>{
+   const result=startRevolt(world,key);if(result.error){notify(result.error);renderPreview(key);return;}
+   save();hud();invalidate();notify(result.newName+(result.independence?' regained independence':' adopted a new flag'));inspectNation(key);
+  };
+  holder.append(flag,title,desc,apply);preview.append(holder);
+ }
+ function render(){
+  const term=query.value.trim().toLowerCase(),keys=powers.filter(k=>[atlas[k].name,k,fullName(k)].some(v=>String(v).toLowerCase().includes(term)));
+  const available=keys.sort((a,b)=>atlas[a].name.localeCompare(atlas[b].name));
+  options.replaceChildren();
+  for(const k of available){
+   const button=document.createElement('button');button.type='button';button.className='ledgerRow';
+   const flag=document.createElement('span');flag.innerHTML=worldFlag(owner(k));
+   const label=document.createElement('span');label.className='ledgerIdentity';const title=document.createElement('strong');title.textContent=atlas[k].name;
+   const detail=document.createElement('small');detail.textContent=owner(k)===k?'Sovereign government':'Occupied by '+name(owner(k));label.append(title,detail);
+   button.append(flag,label);button.onclick=()=>renderPreview(k);options.append(button);
+  }
+  if(!available.length)options.textContent='No matching territory.';
+ }
+ $('autoRevolts').onchange=()=>{r.enabled=$('autoRevolts').checked;if(r.enabled)r.nextAt=Math.max(r.nextAt,world.time+15);save();revoltMenu(selected)};
+ query.oninput=()=>{render();preview.replaceChildren();};render();if(selected){query.value=atlas[selected].name;render();renderPreview(selected);}
+ $('revoltHistory').onclick=()=>{timelineMenu();$('eventCategory').value='revolt';$('eventCategory').onchange();};
+ $('revoltBack').onclick=()=>selected?inspectNation(selected):menu();
+}
 function menu(){
-  pop('Atlas Front',btn('stay','Back to map',true)+btn('newBattle','Diplomacy')+btn('list','World history')+btn('menuAlliances','Alliances')+btn('nationLedger','Nation ledger')+btn('menuBookmarks','★ Bookmarks · '+observerBookmarks(world).length)+btn('menuJournal','Observer journal · '+observerNotes(world).length)+btn('modes','Game modes')+btn('guide','How to play')+btn('options','Settings')+btn('checkpoints','World checkpoints')+btn('fresh','Reset world')+
+  pop('Atlas Front',btn('stay','Back to map',true)+btn('newBattle','Diplomacy')+btn('list','World history')+btn('menuAlliances','Alliances')+btn('nationLedger','Nation ledger')+btn('menuBookmarks','★ Bookmarks · '+observerBookmarks(world).length)+btn('menuJournal','Observer journal · '+observerNotes(world).length)+btn('menuRevolts','Revolts · '+world.revolts.serial)+btn('modes','Game modes')+btn('guide','How to play')+btn('options','Settings')+btn('checkpoints','World checkpoints')+btn('fresh','Reset world')+
   '<small>'+(saveOK?'Your world saves automatically in this browser.':'Storage unavailable. Keep this tab open to continue.')+'</small>');
   $('stay').onclick=close;$('newBattle').onclick=()=>{close();overview()};
-  $('list').onclick=warsMenu;$('menuAlliances').onclick=allianceMenu;$('nationLedger').onclick=()=>ledgerMenu();$('menuBookmarks').onclick=()=>ledgerMenu(true);$('menuJournal').onclick=()=>journalMenu();$('modes').onclick=modes;$('guide').onclick=guide;$('options').onclick=()=>options();$('checkpoints').onclick=()=>checkpointsMenu();
-  $('fresh').onclick=()=>{pop('Reset world?','<p>This clears alliances, bookmarks, observer notes, diplomatic history, wars, saved troops and forts, results and territory changes on this world map. Your other modes are unaffected.</p>'+btn('cancel','Keep this world',true)+btn('confirm','Reset world'));
+  $('list').onclick=warsMenu;$('menuAlliances').onclick=allianceMenu;$('nationLedger').onclick=()=>ledgerMenu();$('menuBookmarks').onclick=()=>ledgerMenu(true);$('menuJournal').onclick=()=>journalMenu();$('menuRevolts').onclick=()=>revoltMenu();$('modes').onclick=modes;$('guide').onclick=guide;$('options').onclick=()=>options();$('checkpoints').onclick=()=>checkpointsMenu();
+  $('fresh').onclick=()=>{pop('Reset world?','<p>This clears alliances, revolts and generated flags, bookmarks, observer notes, diplomatic history, wars, saved troops and forts, results and territory changes on this world map. Your other modes are unaffected.</p>'+btn('cancel','Keep this world',true)+btn('confirm','Reset world'));
     $('cancel').onclick=close;$('confirm').onclick=()=>{playing=true;world=freshWorld();focus=0;close();overview()}};
 }
 const checkpointKey=i=>WORLD_SAVE+'.checkpoint.'+i;
@@ -559,7 +603,7 @@ function applyCheckpoint(i){
   close();overview();notify('Checkpoint '+i+' restored · world paused');
 }
 function guide(){
-  pop('How to play','<p><strong>You are the observer.</strong> No nation belongs to you. Tap a country to inspect politics, edit its fictional treasury or choose a diplomatic action. Declare war selects that country as the attacker; choose a target and confirm. Winning a local match only changes whole-country ownership if enough of the opposing original map color is controlled. Larger map-size disparities use a higher threshold. AI nations develop and justify fictional conflicts against neighbors before declaring; you can disable AI politics in World history. Your declarations are instant after choosing a target. Selection alone never starts a war. Money is editable sandbox currency; placement remains free. Use Spawn at any time to select a piece type and tap a country on the map; ownership is automatic. In peace, you can also move or patrol its standing game pieces.</p><p><strong>Alliances.</strong> Allied nations remain separate; you can view alliance blocs on the map and see all members, combined fictional credits and territories in the alliance dashboard. Search by alliance or member, sort by size or balance, and tap any member to inspect its politics. Rename any bloc using its Rename alliance button; its name follows the bloc as members join or leave. Countries can leave at any time. An ally does not automatically join a conflict.</p><p><strong>Observe or intervene.</strong> Wars run independently. Use Wars and history to watch any active war, or make peace. Tool buttons let you optionally intervene on either side. Set Stop intervening to return to observation. Each country currently fights on one front at a time. Water crossings use abstract transfer slots: ships and aircraft allow more simultaneous transfers, while other game pieces must wait for smaller groups to finish.</p><p>Conquered land joins one sovereign. Surviving troops and forts retain their locations between wars. Peace ends a war without annexing land. All diplomatic changes are saved locally. Menu → World checkpoints stores three optional independent copies before experiments. Open the Nation ledger from the game menu to browse fictional balances and alliances. Bookmark nations in their Politics panels, then find them quickly in Menu → Bookmarks. Bookmarks save with the world and checkpoints; annexed nations are removed. Menu → Observer journal records up to 30 personal notes with world timestamps, also saved in checkpoints. Search notes, sort oldest or newest first and export a plain text copy. The ledger’s Show treasury map button colors nations by fixed fictional credit ranges. Return to political colors or change the color map in Map layers. Open the diplomacy timeline from World history, or select a country to see its own events. Filter alliances, treasury changes or conflict and peace.</p><p>Pinch or scroll to zoom. Drag to pan. Space pauses the world.</p><small>Forty Studios · fictional political sandbox. Illustrative borders from Natural Earth via QGIS.</small>'+btn('gotIt','Back to map',true));
+  pop('How to play','<p><strong>You are the observer.</strong> No nation belongs to you. Tap a country to inspect politics, edit its fictional treasury or choose a diplomatic action. Declare war selects that country as the attacker; choose a target and confirm. Winning a local match only changes whole-country ownership if enough of the opposing original map color is controlled. Larger map-size disparities use a higher threshold. AI nations develop and justify fictional conflicts against neighbors before declaring; you can disable AI politics in World history. Your declarations are instant after choosing a target. Selection alone never starts a war. Money is editable sandbox currency; placement remains free. Use Spawn at any time to select a piece type and tap a country on the map; ownership is automatic. In peace, you can also move or patrol its standing game pieces.</p><p><strong>Alliances.</strong> Allied nations remain separate; you can view alliance blocs on the map and see all members, combined fictional credits and territories in the alliance dashboard. Search by alliance or member, sort by size or balance, and tap any member to inspect its politics. Rename any bloc using its Rename alliance button; its name follows the bloc as members join or leave. Countries can leave at any time. An ally does not automatically join a conflict.</p><p><strong>Observe or intervene.</strong> Wars run independently. Use Wars and history to watch any active war, or make peace. Tool buttons let you optionally intervene on either side. Set Stop intervening to return to observation. Each country currently fights on one front at a time. Water crossings use abstract transfer slots: ships and aircraft allow more simultaneous transfers, while other game pieces must wait for smaller groups to finish.</p><p>Conquered land joins one sovereign. Surviving troops and forts retain their locations between wars. Peace ends a war without annexing land. Menu → Revolts and flags allows fictional government changes or independence of occupied territories with generated flags; automatic events can be switched off. All diplomatic changes are saved locally. Menu → World checkpoints stores three optional independent copies before experiments. Open the Nation ledger from the game menu to browse fictional balances and alliances. Bookmark nations in their Politics panels, then find them quickly in Menu → Bookmarks. Bookmarks save with the world and checkpoints; annexed nations are removed. Menu → Observer journal records up to 30 personal notes with world timestamps, also saved in checkpoints. Search notes, sort oldest or newest first and export a plain text copy. The ledger’s Show treasury map button colors nations by fixed fictional credit ranges. Return to political colors or change the color map in Map layers. Open the diplomacy timeline from World history, or select a country to see its own events. Filter alliances, treasury changes or conflict and peace.</p><p>Pinch or scroll to zoom. Drag to pan. Space pauses the world.</p><small>Forty Studios · fictional political sandbox. Illustrative borders from Natural Earth via QGIS.</small>'+btn('gotIt','Back to map',true));
   $('gotIt').onclick=close;
 }
 function options(layers=false){
@@ -657,7 +701,7 @@ function loop(now){
     lag+=dt*speed;
     const budget=performance.now()+20;
     while(lag>=.05&&playing){
-      const diplomaticChange=runWorld(world,endWar,true);if(diplomaticChange){hud();invalidate()}lag-=.05;drawNext=true;needSave=true;
+      const revoltSerial=world.revolts.serial;const diplomaticChange=runWorld(world,endWar,true);if(diplomaticChange){hud();invalidate()}if(world.revolts.serial!==revoltSerial){const latest=diplomacyHistory(world,null,'revolt')[0];if(latest)notify(eventText(latest));}lag-=.05;drawNext=true;needSave=true;
       if(performance.now()>budget){lag=Math.min(.2,lag);break}
     }
   }

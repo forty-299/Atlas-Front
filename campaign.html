@@ -32,7 +32,7 @@
 <header>
 <div class="surface logoBar">
 <button id="menu" aria-label="Game menu" title="Game menu" data-icon="menu"></button>
-<div class="brand"><img src="forty.png" alt=""><div><h1>ATLAS <em>FRONT</em> <span class="buildTag" aria-label="Build version 24">v24</span></h1><small>FORTY STUDIOS</small></div></div>
+<div class="brand"><img src="forty.png" alt=""><div><h1>ATLAS <em>FRONT</em> <span class="buildTag" aria-label="Build version 25">v25</span></h1><small>FORTY STUDIOS</small></div></div>
 </div>
 <button id="match" class="surface" title="Choose countries" aria-label="Choose countries and difficulty">
 <span class="teams"><span id="leftTeam"></span><span class="vs">VS</span><span id="rightTeam"></span></span>
@@ -75,7 +75,7 @@
 <div class="shade" id="shade" hidden><section class="surface popup" role="dialog" aria-modal="true" aria-labelledby="title">
 <div class="pophead"><div><small>FORTY STUDIOS &nbsp; / &nbsp; ATLAS FRONT</small><h2 id="title"></h2></div>
 <button id="close" data-icon="close" aria-label="Close"></button></div><div id="body"></div></section></div>
-<script src="atlas.js"></script><script src="war.js"></script><script src="map.js"></script><script src="ui.js"></script>
+<script src="atlas.js"></script><script src="war.js"></script><script src="map.js"></script><script src="flag-assets.js?rev=25"></script><script src="ui.js?rev=25"></script>
 <script id="forty-opening-script">
 (()=>{const intro=document.getElementById('fortyOpening');if(!intro)return;const skip=document.getElementById('fortySkip');let previous=document.activeElement,closed=false,timer=null;
 const end=()=>{if(closed)return;closed=true;clearTimeout(timer);document.removeEventListener('keydown',key,true);const restore=document.activeElement===skip;if(intro.open)intro.close();intro.remove();if(restore&&previous instanceof HTMLElement&&previous.isConnected&&previous!==document.body)previous.focus({preventScroll:true});};

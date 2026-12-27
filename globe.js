@@ -1,7 +1,7 @@
 'use strict';
 // A world contains independent battlefields, each attached to its geographic coordinates.
 function freshWorld(){
-  return {time:0,owners:Object.fromEntries(powers.map(k=>[k,k])),wars:[],reports:[],serial:0,garrisons:{},alliances:[],allianceNames:{},diplomaticEvents:[],bookmarks:[],observerNotes:[],nationColors:{},nationNames:{},treasuries:{},ai:freshAI()};
+  return {time:0,owners:Object.fromEntries(powers.map(k=>[k,k])),wars:[],reports:[],serial:0,garrisons:{},alliances:[],allianceNames:{},diplomaticEvents:[],bookmarks:[],observerNotes:[],nationColors:{},nationNames:{},treasuries:{},revolts:freshRevolts(),ai:freshAI()};
 }
 // The source country polygons remain immutable. Political identities are
 // sovereign owners, and all their territories form one contiguous or
@@ -22,6 +22,7 @@ function normalizeOwners(world){
   world.bookmarks=observerBookmarks(world);
   world.nationColors=normalizedNationColors(world);
   world.nationNames=normalizedNationNames(world);
+  world.revolts=normalizedRevolts(world);
 }
 // Political paint overrides belong to sovereign identities, not territories.
 // Only an explicit player action changes these colors; other map layers
@@ -68,6 +69,104 @@ function setNationName(world,key,value){
  world.nationNames??={};
  if(value===null||v===atlas[root].name)delete world.nationNames[root];else world.nationNames[root]=v;
  return '';
+}
+// Revolts are abstract political sandbox events. No combat is simulated.
+// A formerly annexed map territory can regain sovereignty, while a sovereign
+// changes government and flag, retaining its border and existing institutions.
+const revoltPalettes=[
+ ['#17365c','#e9c46a','#ffffff'],['#115e59','#f5e9cd','#e5a548'],
+ ['#782c48','#f6dbb7','#213447'],['#234b86','#eaa64d','#f8f8ee'],
+ ['#4d3a76','#e4c76e','#f7f2ef'],['#155244','#df7850','#f7edd7'],
+ ['#252e42','#64b9ad','#f6e0b1'],['#7b2934','#f4e5bf','#2c5369'],
+ ['#184d70','#ef9a78','#f3f4f4'],['#3a5062','#d7c5ef','#fbdf97'],
+ ['#263a55','#e2a638','#8bcfc5'],['#5b364e','#f2d5a9','#eaf4f0']
+];
+const REVOLT_PATTERNS=6,REVOLT_MARKS=4;
+function validRevoltFlag(f){
+ return f&&Number.isInteger(f.palette)&&f.palette>=0&&f.palette<revoltPalettes.length&&Number.isInteger(f.pattern)&&f.pattern>=0&&f.pattern<REVOLT_PATTERNS&&Number.isInteger(f.mark)&&f.mark>=0&&f.mark<REVOLT_MARKS;
+}
+const revoltFlagKey=f=>f.palette+':'+f.pattern+':'+f.mark;
+function freshRevolts(time=0){return {enabled:true,nextAt:time+150,rng:379417222,serial:0,flags:{}};}
+function normalizedRevolts(world){
+ const raw=world.revolts||{},out=freshRevolts(world.time||0);
+ out.enabled=typeof raw.enabled==='boolean'?raw.enabled:true;
+ out.nextAt=Number.isFinite(raw.nextAt)&&raw.nextAt>=0?raw.nextAt:out.nextAt;
+ out.rng=Number.isInteger(raw.rng)&&raw.rng>=0&&raw.rng<=0xffffffff?raw.rng:out.rng;
+ out.serial=Number.isSafeInteger(raw.serial)&&raw.serial>=0?raw.serial:0;
+ for(const key of powers){const f=raw.flags?.[key];if(sovereign(world,key)===key&&validRevoltFlag(f))out.flags[key]={palette:f.palette,pattern:f.pattern,mark:f.mark};}
+ return out;
+}
+function revoltRandom(seed){return (Math.imul(seed,1664525)+1013904223)>>>0;}
+function revoltFlag(world,key){const f=world.revolts?.flags?.[key];return validRevoltFlag(f)?f:null;}
+function revoltFlagSVG(f){
+ if(!validRevoltFlag(f))return '';
+ const [a,b,c]=revoltPalettes[f.palette],rect=(color,x=0,y=0,w=30,h=20)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+color+'"/>';
+ let art=rect(a),cx=15,cy=10;
+ switch(f.pattern){
+  case 0:art+=rect(b,0,13,30,7)+rect(c,0,12,30,1);cy=6;break;
+  case 1:art+=rect(b,0,0,9,20)+rect(c,9,0,2,20);cx=20;break;
+  case 2:art+='<path d="M0 0H30V5L0 20Z" fill="'+b+'"/><path d="M0 15 30 0V2L0 17Z" fill="'+c+'"/>';cx=23;cy=14;break;
+  case 3:art+=rect(b,0,15,30,5)+rect(c,0,14,30,1);break;
+  case 4:art+='<path d="M0 0L13 10 0 20Z" fill="'+b+'"/><path d="M0 2 10 10 0 18Z" fill="'+c+'"/>';cx=21;break;
+  case 5:art+=rect(b,21,0,9,20)+rect(c,19,0,2,20);cx=10;break;
+ }
+ // Neutral abstract geometric emblems, not copied political insignia.
+ const mark=['<path d="M0 -4.1 3 0 0 4.1 -3 0Z" />','<circle r="3.3"/>','<path d="M0 -4.1 3.8 2.8 -3.8 2.8Z"/>','<path d="M0 -4 1.2 -1.4 4 0 1.2 1.4 0 4 -1.2 1.4 -4 0 -1.2 -1.4Z"/>'][f.mark];
+ art+='<g transform="translate('+cx+' '+cy+')" fill="'+c+'">'+mark+'</g>';
+ return '<svg class="flag revoltFlag" viewBox="0 0 30 20" role="img" aria-label="Generated revolt flag">'+art+'</svg>';
+}
+function canRevolt(world,key){
+ const owner=sovereign(world,key);
+ return !powers.includes(key)||!owner?'Choose a mapped territory.':warAt(world,owner)?'Make peace before this political change.':'';
+}
+function revoltOptions(world,key){
+ const reason=canRevolt(world,key);if(reason)return {error:reason};
+ const owner=sovereign(world,key),s=world.revolts||freshRevolts(world.time);
+ const used=new Set(Object.values(s.flags||{}).filter(validRevoltFlag).map(revoltFlagKey));
+ let seed=(s.rng^Math.imul(key.charCodeAt(0)*257+key.charCodeAt(1),2654435761)^Math.floor(world.time*20))>>>0;
+ const n=revoltPalettes.length*REVOLT_PATTERNS*REVOLT_MARKS;
+ seed=revoltRandom(seed);let i=seed%n,flag;
+ for(let z=0;z<n;z++,i=(i+1)%n){
+  flag={palette:Math.floor(i/(REVOLT_PATTERNS*REVOLT_MARKS)),pattern:Math.floor(i/REVOLT_MARKS)%REVOLT_PATTERNS,mark:i%REVOLT_MARKS};
+  if(!used.has(revoltFlagKey(flag)))break;
+ }
+ const original=atlas[key].name,independence=owner!==key;
+ const prefix=independence?'Free ':'New ';
+ const newName=validatedNationName(prefix+original)||validatedNationName(original)||key;
+ return {key,owner,independence,flag,seed,newName,previous:displayNationName(world,owner)};
+}
+function revoltMapColor(flag){
+ const [a,b]=revoltPalettes[flag.palette];
+ const rgb=[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*.52+parseInt(b.slice(i,i+2),16)*.48).toString(16).padStart(2,'0'));
+ return '#'+rgb.join('');
+}
+function startRevolt(world,key,source='observer'){
+ const plan=revoltOptions(world,key);if(plan.error)return plan;
+ const {owner,independence,flag,seed,newName,previous}=plan;
+ const s=world.revolts??(world.revolts=freshRevolts(world.time));
+ if(independence){
+  const count=territoriesOf(world,owner).length,balance=treasury(world,owner);
+  const share=Math.floor(balance/count);world.treasuries??={};world.treasuries[owner]=balance-share;world.treasuries[key]=share;
+  // Ownership changes only for the chosen existing territory. Saved assets
+  // remain in their owners' storage; existing peace rules handle invalid markers.
+  world.owners[key]=key;normalizeAlliances(world);
+ }
+ world.nationNames??={};world.nationNames[key]=newName;
+ world.nationColors??={};world.nationColors[key]=revoltMapColor(flag);
+ s.flags[key]={...flag};s.rng=seed;s.serial++;
+ diplomaticEvent(world,independence?'revolt-independence':'revolt-government',[key,...(independence?[owner]:[])],{oldName:previous,newName,source,flag:{...flag}});
+ return {...plan};
+}
+function revoltTick(world){
+ const s=world.revolts??(world.revolts=freshRevolts(world.time));
+ if(!s.enabled||world.time<s.nextAt)return false;
+ s.rng=revoltRandom(s.rng);s.nextAt=world.time+120+(s.rng%91);
+ const possible=powers.filter(k=>!canRevolt(world,k));
+ const liberated=possible.filter(k=>sovereign(world,k)!==k);
+ const eligible=liberated.length?liberated:possible;
+ if(!eligible.length)return false;
+ s.rng=revoltRandom(s.rng);
+ return !startRevolt(world,eligible[s.rng%eligible.length],'automatic').error;
 }
 const territoriesOf=(world,key)=>{const root=sovereign(world,key);return root?powers.filter(k=>sovereign(world,k)===root):[]};
 const warTerritories=s=>s.territories?s.territories.flat():s.codes;
@@ -260,7 +359,7 @@ function diplomaticEvent(world,kind,codes,details={}){
   if(world.diplomaticEvents.length>96)world.diplomaticEvents.length=96;
 }
 // Read-only view: identities are the historical country codes, not today's owners.
-const diplomacyCategories={alliance:['alliance','leave','alliance-name'],economy:['money','transfer'],conflict:['justify','cancel','ai-war','war','peace','annexation']};
+const diplomacyCategories={alliance:['alliance','leave','alliance-name'],economy:['money','transfer'],conflict:['justify','cancel','ai-war','war','peace','annexation'],revolt:['revolt-independence','revolt-government']};
 function diplomacyHistory(world,key=null,category='all'){
   const kinds=diplomacyCategories[category];
   return (world.diplomaticEvents||[]).filter(e=>
@@ -757,7 +856,8 @@ function runWorld(world,onEnd,autonomous=false){
     const s=world.wars[j];stepFront(s);
     if(s.win!==-1){const result=resolveConflict(world,s);if(onEnd)onEnd(result)}
   }
-  return autonomous?npcTick(world):false;
+  if(!autonomous)return false;
+  const change=npcTick(world),revolt=revoltTick(world);return change||revolt;
 }
 function cleanUnit({goal,...unit}){return unit}
 const keepFields=['id','codes','territories','density','seed','rng','time','ticks','serial','cool','captured','kills','rally','towns','totals','nextPlan','peak','rate','unitLimit','worldTransfers'];

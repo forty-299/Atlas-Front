@@ -265,3 +265,12 @@ body:not(.active) #signature{top:auto;bottom:calc(var(--bottom) + 18px);left:var
 .colorPresets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 #dialog .colorPresets button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;min-width:0;padding:5px}
 .colorPresets i{display:block;width:24px;height:15px;border-radius:3px;border:1px solid #dce8ef66}
+
+/* Revolt picker: bounded independently scannable list and preview. */
+#dialog #revoltOptions{display:grid;gap:5px;max-height:25vh;overflow:auto}
+#dialog #revoltPreview .journalCard{margin:10px 0;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px}
+#dialog #revoltPreview .flag{width:66px;height:44px;border-radius:3px;vertical-align:middle}
+#dialog #revoltPreview .journalCard p,#dialog #revoltPreview .journalCard button{grid-column:1/-1}
+#dialog .ledgerRow .flag{display:block;width:32px;height:23px;object-fit:contain;border-radius:2px}
+@media(max-width:420px){#dialog .ledgerRow .flag{width:25px;height:18px}}
+#dialog #revoltSearch{display:block;width:100%;height:auto;min-height:42px;box-sizing:border-box;border:1px solid #587486;border-radius:7px;background:#102133;color:#edf4fb;padding:10px 12px;font:inherit;appearance:auto}

@@ -34,19 +34,4 @@ const sprites=[
   'M32 4L63 29l-10-1-6 6-6-5-9 8-9-8-6 5-6-6L1 29z'
 ];
 const symbol=k=>'<svg class="unit" viewBox="0 0 64 40" aria-hidden="true"><path fill-rule="evenodd" d="'+sprites[k]+'"/></svg>';
-function flagArt(code){
-  let rect=(fill,x=0,y=0,w=30,h=20)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/>';
-  const tri=(a,b,c,rot=false)=>[a,b,c].map((k,i)=>rot?rect(k,i*10,0,10):rect(k,0,i*6.666,30,6.7)).join('');
-  const white='#fff',green='#07532c',red='#ec3344',blue='#244b9a',gold='#ffcf44';
-  const art={
-    PK:rect(white)+rect(green,7)+ '<circle cx="18" cy="10" r="6" fill="white"/><circle cx="20" cy="8.6" r="5.45" fill="'+green+'"/><path d="M21 5l.6 2 2-.15-1.6 1.25.65 2L21 9l-1.55 1.1.55-2-1.55-1.25 2 .15Z" fill="white"/>',
-    IN:tri('#ff943c',white,'#189041')+'<circle cx="15" cy="10" r="2.55" stroke="#132984" fill="none" stroke-width=".65"/><path d="M15 7.7v4.6M12.7 10h4.6m-4-1.7 3.4 3.4m0-3.4-3.4 3.4" stroke="#142879" stroke-width=".6"/>',
-    FR:tri(blue,white,red,true),DE:tri('#111',red,gold),JP:rect(white)+'<circle cx="15" cy="10" r="6" fill="#cf193d"/>',
-    IT:tri('#169861',white,red,true),PL:rect(white)+rect(red,0,10),NL:tri(red,white,blue),UA:rect(blue)+rect(gold,0,10),
-    RU:tri(white,blue,red),BE:tri('#17181a',gold,red,true),AT:tri(red,white,red),IE:tri('#149769',white,'orange',true),
-    US:rect(white)+Array.from({length:7},(_,j)=>rect('#c72c43',0,j*3.077,30,1.55)).join('')+rect('#193876',0,0,13,10.77)+Array.from({length:15},(_,j)=>rect(white,1.2+2.4*(j%5),1.4+3.4*(j/5|0),1,1)).join(''),
-    CA:rect(red)+rect(white,7,0,16,20)+'<path fill="#df2436" d="M15 3l1.7 4 2-1-1 4 4-1-2 2 1 1-5.5 2.5v3h-1v-3L9 12l1-1-2-2 4 1-1-4 2 1Z"/>'
-  }[code];
-  if(art)return '<svg class="flag" viewBox="0 0 30 20">'+art+'</svg>';
-  return '<i class="emoji">'+[...code].map(l=>String.fromCodePoint(l.charCodeAt(0)+127397)).join('')+'</i>';
-}
+function flagArt(code){return atlasLocalFlag(code);}

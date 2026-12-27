@@ -40,10 +40,7 @@ function save(){
   try{if(state.ended==='defeat')localStorage.removeItem(KEY);
       else localStorage.setItem(KEY,JSON.stringify({s:state,id:chosen,portion,speed}))}catch{canSave=false}
 }
-function flag(code){
-  let symbols=[...code].map(c=>String.fromCodePoint(c.charCodeAt(0)+127397)).join('');
-  return '<i class="flag '+code+'">'+(['FR','DE','IT','PL','NL','BE','AT','UA'].includes(code)?'':symbols)+'</i>';
-}
+function flag(code){return atlasLocalFlag(code);}
 function notice(txt,duration=2400){
   message=txt;until=performance.now()+duration;hud();
 }
