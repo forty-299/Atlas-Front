@@ -429,16 +429,18 @@ function finishTarget(key){
 }
 function forcesMenu(key=picks[0]){
   if(!key)return;const battle=warAt(world,key);
+  const duty=peaceDutySummary(world.garrisons[key]);
   const side=battle?.codes.indexOf(key);const counts=battle?[battle.bases.filter(b=>b.side===side).length,battle.units.filter(u=>u.side===side).length]:(savedCounts(world,key)||[0,0]);
-  pop(name(key)+' · Standing forces','<p>'+counts[0]+' bases and forts · '+counts[1]+' mobile units. Spawners create game pieces while time runs. Choose a type, then tap any country on the map. Ownership follows the location. Forts stay fixed. At peace, units return to home markers or patrol until recalled.</p>'+
+  pop(name(key)+' · Standing forces','<p>'+counts[0]+' bases and forts · '+counts[1]+' mobile units. Spawners create game pieces while time runs. Choose a type, then tap any country on the map. Ownership follows the location. Forts stay fixed. At peace, units return to home markers or patrol until recalled.</p>'+(!battle?'<p><strong>Peace duties:</strong> '+duty.patrolling+' patrolling · '+duty.returning+' returning · '+duty.home+' at base'+(duty.waiting?' · '+duty.waiting+' starting':'')+'. '+(!playing?'World paused; Play resumes motion.':'World running.')+'</p>':'')+
     '<div class="forceGrid">'+[0,1,2,3,4,5,6,9].map(i=>'<button data-raise="'+i+'">'+symbol(i)+worldNames[i]+'</button>').join('')+'</div>'+
-    (battle?'':btn('movePeace','Move troops')+btn('patrolPeace','Patrol')+btn('stopPeace','Return to base'))+btn('backForces','Back to map'));
+    (battle?'':btn('movePeace','Move troops')+btn('patrolPeace','Patrol')+btn('stopPeace','Return to base')+btn('autoPeace','Resume automatic duties'))+btn('backForces','Back to map'));
   const choice=(kind,label,type)=>{focus=0;intervening=false;picks=[key,null];diplomacyTarget=null;peaceTool={kind,key,label,type};close();hud();refreshArea();invalidate()};
   document.querySelectorAll('[data-raise]').forEach(b=>b.onclick=()=>startPlacement(+b.dataset.raise));
-  if(!battle){$('movePeace').disabled=!counts[1];$('patrolPeace').disabled=!counts[1];$('stopPeace').disabled=!counts[1];
+  if(!battle){$('movePeace').disabled=!counts[1];$('patrolPeace').disabled=!counts[1];$('stopPeace').disabled=!counts[1];$('autoPeace').disabled=!counts[1];
   $('movePeace').onclick=()=>choice('move','Move '+name(key)+' troops');
   $('patrolPeace').onclick=()=>choice('patrol','Patrol '+name(key)+' troops');
-  $('stopPeace').onclick=()=>{stopPeaceOrders(world,key);peaceTool=null;close();invalidate();save();notify('Returning to home markers · units without a home keep patrolling')};}
+  $('stopPeace').onclick=()=>{stopPeaceOrders(world,key);peaceTool=null;playing=true;close();hud();invalidate();save();notify('Returning to home markers · units without a home keep patrolling')};
+  $('autoPeace').onclick=()=>{resumePeaceDuties(world,key);playing=true;close();hud();invalidate();save();notify('Automatic peace duties resumed')};}
   $('backForces').onclick=()=>{peaceTool=null;close();invalidate()};
 }
 function startPlacement(type){

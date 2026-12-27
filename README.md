@@ -1,10 +1,16 @@
 # Atlas Front · World Command
 
-**Forty Studios — v21: Shared Boundaries**
+**Forty Studios — v22: Peace Duties and Historical Borders**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v21 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v21.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v22 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v22.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
+
+## New in v22
+
+- Automatic peacetime duties start while world time runs, independently of autonomous politics. Alternate game tokens patrol their decorative map outline or return to their own home marker. Existing player orders are preserved. Standing Forces displays active duties and offers Return to base and Resume automatic duties.
+- Former national borders remain visible as darker administrative lines, including on an active map overlay; the map layers setting can hide them. Current international lines stay visually distinct.
+- Fixed stale subdivision-path redraws and made the version badge visible in compact world/skirmish headers.
 
 ## New in v21
 
@@ -30,7 +36,8 @@ You are the observer of a fictional political world. Select countries, form alli
 
 | Edition | Download |
 |---|---|
-| Latest v21 | [Atlas-Front-v21.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v21.zip) |
+| Latest v22 | [Atlas-Front-v22.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v22.zip) |
+| Previous v21 | [Atlas-Front-v21.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v21.zip) |
 | Previous v20 | [Atlas-Front-v20.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v20.zip) |
 | Previous v19 | [Atlas-Front-v19.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v19.zip) |
 | Previous v9 | [Atlas-Front-v9.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v9.zip) |

@@ -27,7 +27,23 @@ function linePath(arr){
   for(let i=2;i<arr.length;i+=2)p.lineTo(arr[i],arr[i+1]);
   return p;
 }
-let lakeShapes=[],visibleLakes=new Path2D(),mapPlaces=[],internationalPaths=[];
+let lakeShapes=[],visibleLakes=new Path2D(),mapPlaces=[],internationalPaths=[],currentBorders=new Path2D(),formerBorders=new Path2D(),provinceFrame=0;
+// Old national lines become administrative boundaries after ownership changes.
+// They remain dark map artwork, not active front lines.
+function refreshSharedBorders(x0,y0,x1,y1){
+  currentBorders=new Path2D();formerBorders=new Path2D();
+  const own=new Map();
+  const root=k=>{if(!own.has(k))own.set(k,sovereign(world,k));return own.get(k);};
+  for(const p of internationalPaths){
+    if(p.a>x1||p.c<x0||p.b>y1||p.d<y0)continue;
+    const a=root(p.left),b=root(p.right);if(!a||!b)continue;
+    (a===b?formerBorders:currentBorders).addPath(p.path);
+  }
+}
+function paintSharedBorders(g,k,formerOnly=false){
+  if(!formerOnly){g.strokeStyle='#102338b5';g.lineWidth=clamp(k*.14,.85,1.65)/k;g.stroke(currentBorders);}
+  if(settings.provinces&&k>5){g.strokeStyle='#081826a8';g.lineWidth=clamp(k*.15,.8,1.5)/k;g.stroke(formerBorders);}
+}
 function initCartography(){
   internationalPaths=sharedInternationalLines.map(([left,right,line])=>({...bounds(line),left,right,path:linePath(line)}));
   lakeShapes=decorativeLakes.map(([name,rank,rings])=>{
@@ -217,6 +233,7 @@ function drawAllianceBadges(g,k){
  return drawn;
 }
 function drawMap(){
+  provinceFrame++;
   dirty=false;const g=base,k=view.k;
   const [x0,y0]=toMap(-1,-1),[x1,y1]=toMap(W+1,H+1);
   let gradient=g.createLinearGradient(0,0,0,H);gradient.addColorStop(0,'#102740');gradient.addColorStop(.6,'#143957');gradient.addColorStop(1,'#112d45');
@@ -263,7 +280,7 @@ function drawMap(){
       g.save();g.clip(path);
       const set=paths[key];
       if(!set.sub)set.sub=sharedAdminLines[key].map(a=>({...bounds(a),path:linePath(a)}));
-      set.visibleProvinces=new Path2D();
+      set.visibleProvinces=new Path2D();set.provinceFrame=provinceFrame;
       g.globalAlpha=clamp((k-10)/15,0,1);g.strokeStyle='#101f344f';g.lineWidth=.92/k;
       for(let p of set.sub){
         if(p.a>x1||p.c<x0||p.b>y1||p.d<y0)continue;
@@ -273,14 +290,7 @@ function drawMap(){
     }
   }
   lakesInView(x0,y0,x1,y1,k);paintLakes(g,k);
-  const shared=new Path2D();
-  for(const p of internationalPaths){
-    if(p.a>x1||p.c<x0||p.b>y1||p.d<y0)continue;
-    if(!world.owners[p.left]||!world.owners[p.right]||sovereign(world,p.left)===sovereign(world,p.right))continue;
-    shared.addPath(p.path);
-  }
-  g.strokeStyle='#18304495';g.lineWidth=clamp(k*.12,.7,1.4)/k;g.stroke(shared);
-
+  refreshSharedBorders(x0,y0,x1,y1);paintSharedBorders(g,k);
   for(let [key,path] of selection){
     const side=picks.indexOf(key);
     // Draw only the portion outside the selected union. This suppresses
@@ -372,12 +382,12 @@ function drawBattle(s){
       gc.save();gc.scale(s.k,s.k);gc.translate(-s.x,-s.y);
       gc.lineJoin='round';gc.lineWidth=.92/view.k;
       gc.strokeStyle='#06193465';gc.globalAlpha=clamp((view.k-10)/15,0,1);
-      for(const k of warTerritories(s))if(paths[k].visibleProvinces)gc.stroke(paths[k].visibleProvinces);
+      for(const k of warTerritories(s))if(paths[k].provinceFrame===provinceFrame&&paths[k].visibleProvinces)gc.stroke(paths[k].visibleProvinces);
       gc.restore();
     }
     gc.lineJoin='round';gc.lineWidth=6/p;gc.strokeStyle='#ffdc8758';gc.stroke(s.frontLine);
     gc.lineWidth=2/p;gc.strokeStyle='#fff3b9';gc.stroke(s.frontLine);
-    gc.save();gc.scale(s.k,s.k);gc.translate(-s.x,-s.y);paintLakes(gc,view.k);gc.restore();
+    gc.save();gc.scale(s.k,s.k);gc.translate(-s.x,-s.y);paintLakes(gc,view.k);paintSharedBorders(gc,view.k);gc.restore();
     gc.restore();
   }
   if(strategic){

@@ -395,7 +395,8 @@ function issuePeaceOrder(world,key,x,y,patrol=false,source="player"){
   for(const u of g.units){
     if(u.type===6?!sea:airType(u.type)?false:!land)continue;
     if(source!=="player"&&u.order&&(u.order.source??"player")==="player")continue;
-    delete u.peaceReturn;delete u.autoHoldUntil;delete u.peaceRetryAt;
+    delete u.peaceReturn;delete u.autoHoldUntil;delete u.peaceRetryAt;delete u.peaceEdge;
+    if(source==="player")u.peaceDuty=patrol?"patrol":"home";
     u.order={x,y,patrol,homeX:u.x,homeY:u.y,returning:false,source};count++;
   }
   return count? '': 'No compatible troops for this location';
@@ -416,17 +417,48 @@ function peaceHome(g,u){
   if(u.type===6)return null;
   return g.bases.find(b=>b.hp>0&&b.type!==4&&Math.hypot(b.x-u.x,b.y-u.y)<.025)||null;
 }
+// Choose a decorative waypoint on the current game polygon outline.
+// The toy animation never evaluates opponents, terrain, equipment, or tactics.
+function peaceOutlinePoint(shapes,u,index){
+  if(u.type===6)return null;
+  const shape=shapes.find(p=>insideShapes([p],u.x,u.y));
+  if(!shape)return null;
+  const points=(shape.arr.length/2)|0;
+  if(points<3)return null;
+  for(let i=0;i<8;i++){
+    const j=2*((Math.floor(points*(i+.5)/8)+index*17)%points);
+    const dx=shape.arr[j]-u.x,dy=shape.arr[j+1]-u.y,d=Math.hypot(dx,dy);
+    if(d<.09)continue;
+    const f=Math.max(.72,1-Math.min(.08,d*.08)/d);
+    const x=u.x+dx*f,y=u.y+dy*f;
+    if(peaceSegmentAllowed(shapes,u,x,y))return {x,y};
+  }
+  return null;
+}
+function peaceDuty(u,index){
+  return u.peaceReturn?'home':u.peaceDuty==='home'||u.peaceDuty==='patrol'?u.peaceDuty:index%2===0?'patrol':'home';
+}
 function idlePeaceOrder(world,g,u,shapes,index=0){
-  if(peaceHome(g,u))return;
+  const duty=u.peaceDuty=peaceDuty(u,index);
+  if(duty==='home'&&peaceHome(g,u))return;
   if((u.peaceRetryAt||0)>world.time)return;
   delete u.autoHoldUntil;
-  const home=u.type===6?null:g.bases.find(b=>b.hp>0&&b.type!==4&&peaceSegmentAllowed(shapes,u,b.x,b.y));
+  if(duty==='patrol'&&!u.peaceEdge){
+    const edge=peaceOutlinePoint(shapes,u,index);
+    if(edge){
+      u.order={...edge,patrol:false,homeX:u.x,homeY:u.y,returning:false,source:'peace-edge',
+        pace:Math.max(.22,Math.min(.66,Math.hypot(edge.x-u.x,edge.y-u.y)/10))};
+      return;
+    }
+    u.peaceEdge=true;
+  }
+  const home=duty==='home'&&u.type!==6?g.bases.find(b=>b.hp>0&&b.type!==4&&peaceSegmentAllowed(shapes,u,b.x,b.y)):null;
   if(home){
-    u.order={x:home.x,y:home.y,patrol:false,homeX:u.x,homeY:u.y,returning:true,source:'peace-home'};
+    u.order={x:home.x,y:home.y,patrol:false,homeX:u.x,homeY:u.y,returning:true,source:'peace-home',
+      pace:Math.max(.22,Math.min(.66,Math.hypot(home.x-u.x,home.y-u.y)/10))};
     return;
   }
-  // No usable home marker: repeat a short local loop. Fixed angles keep
-  // this visual behavior independent of the national decision random stream.
+  // No usable home or outline marker: repeat a short local display loop.
   for(const r of [.14,.065,.025]){
     for(let n=0;n<12;n++){
       const a=(n+index*5)*Math.PI/6,x=u.x+Math.cos(a)*r,y=u.y+Math.sin(a)*r;
@@ -435,9 +467,28 @@ function idlePeaceOrder(world,g,u,shapes,index=0){
       return;
     }
   }
-  // A legacy record on an invalid map tile may have no legal local point.
-  // Retry instead of teleporting or endlessly scanning the same frame.
   u.peaceRetryAt=world.time+.5;
+}
+function peaceDutySummary(g){
+  const counts={returning:0,patrolling:0,home:0,waiting:0};
+  if(!g)return counts;
+  for(const u of g.units){
+    const o=u.order;
+    if(o?.source==='peace-home')counts.returning++;
+    else if(o)counts.patrolling++;
+    else if(peaceHome(g,u))counts.home++;
+    else counts.waiting++;
+  }
+  return counts;
+}
+function resumePeaceDuties(world,key){
+  key=sovereign(world,key);const g=world.garrisons[key];
+  if(!g||warAt(world,key))return;
+  const shapes=territoryShapes(world,key);
+  for(let i=0;i<g.units.length;i++){
+    const u=g.units[i];delete u.peaceReturn;delete u.peaceDuty;delete u.peaceEdge;delete u.peaceRetryAt;delete u.order;
+    idlePeaceOrder(world,g,u,shapes,i);
+  }
 }
 function stopPeaceOrders(world,key){
   key=sovereign(world,key);const g=world.garrisons[key];
@@ -445,7 +496,7 @@ function stopPeaceOrders(world,key){
   const shapes=territoryShapes(world,key);
   for(let i=0;i<g.units.length;i++){
     const u=g.units[i];delete u.order;delete u.autoHoldUntil;delete u.peaceRetryAt;
-    u.peaceReturn=true;idlePeaceOrder(world,g,u,shapes,i);
+    u.peaceReturn=true;u.peaceDuty="home";delete u.peaceEdge;idlePeaceOrder(world,g,u,shapes,i);
   }
 }
 function updatePeaceOrders(world,dt){
@@ -454,16 +505,21 @@ function updatePeaceOrders(world,dt){
     const shapes=territoryShapes(world,key);
     for(let i=0;i<g.units.length;i++){
       const u=g.units[i];
+      // Migrate older automatic local loops; never replace explicit player orders.
+      if(u.peaceDuty==null){
+        u.peaceDuty=peaceDuty(u,i);
+        if(['ai-roam','peace-loop'].includes(u.order?.source))delete u.order;
+      }
       if(!u.order)idlePeaceOrder(world,g,u,shapes,i);
       const o=u.order;if(!o)continue;
-      const dx=o.x-u.x,dy=o.y-u.y,d=Math.hypot(dx,dy),step=.22*dt;
+      const dx=o.x-u.x,dy=o.y-u.y,d=Math.hypot(dx,dy),step=(Number.isFinite(o.pace)?Math.max(.22,Math.min(.66,o.pace)):.22)*dt;
       const x=d<=step?o.x:u.x+dx/d*step,y=d<=step?o.y:u.y+dy/d*step;
       const valid=airType(u.type)||(u.type===6?waterAt(x,y):insideShapes(shapes,x,y));
-      if(!valid){delete u.order;delete u.peaceRetryAt;idlePeaceOrder(world,g,u,shapes,i);continue}
+      if(!valid){if(o.source==='peace-edge')u.peaceEdge=true;delete u.order;delete u.peaceRetryAt;idlePeaceOrder(world,g,u,shapes,i);continue}
       if(d>1e-9)u.angle=Math.atan2(dy,dx);
       u.x=x;u.y=y;
       if(d<=step){
-        if(!o.patrol){delete u.order;idlePeaceOrder(world,g,u,shapes,i);continue}
+        if(!o.patrol){if(o.source==='peace-edge')u.peaceEdge=true;delete u.order;idlePeaceOrder(world,g,u,shapes,i);continue}
         [o.x,o.homeX]=[o.homeX,o.x];[o.y,o.homeY]=[o.homeY,o.y];
       }
     }
@@ -508,7 +564,7 @@ function npcPatrol(world,key){
   let assigned=0;
   for(const u of g.units){
     if(assigned>=4)break;
-    if(u.order||u.type===6||u.peaceReturn)continue;
+    if(u.order||u.type===6||u.peaceReturn||u.peaceDuty==="home")continue;
     for(let trial=0;trial<7;trial++){
       const a=npcRand(world.ai)*Math.PI*2,r=.10+npcRand(world.ai)*.42;
       const x=u.x+Math.cos(a)*r,y=u.y+Math.sin(a)*r;
@@ -516,7 +572,7 @@ function npcPatrol(world,key){
       let valid=true;
       for(let step=1;step<=6;step++){const f=step/6;if(!insideShapes(shape,u.x+(x-u.x)*f,u.y+(y-u.y)*f)){valid=false;break}}
       if(!valid)continue;
-      u.order={x,y,patrol:true,homeX:u.x,homeY:u.y,returning:false,source:"ai-roam"};
+      u.peaceDuty="patrol";u.order={x,y,patrol:true,homeX:u.x,homeY:u.y,returning:false,source:"ai-roam"};
       used.push(u.order);assigned++;break;
     }
     // The normal peace loop will return unassigned pieces to home.
@@ -543,8 +599,7 @@ function npcBuild(world,key){
       }
     }
   }
-  // Roaming continues while countries are building, not only when full.
-  if(g&&g.units.length)npcPatrol(world,key);
+  // Peace duties are scheduled every game tick independently of country AI.
 }
 function npcTick(world){
   const ai=world.ai??(world.ai=freshAI());
@@ -598,7 +653,7 @@ function restoreGarrison(world,s,side){
       const j=fieldIndex(s,x,y);
       if(kind==='units'&&record.type===6&&
         (s.mask[j]||!waterAt(record.x,record.y))){remaining.push(record);continue}
-      const {order,...data}=record;const unit={...data,x,y,side};
+      const {order,peaceEdge,peaceRetryAt,...data}=record;const unit={...data,x,y,side};
       if(kind==='units'){unit.id=s.serial++;unit.dx=0;unit.dy=0}
       s[kind].push(unit);
     }
