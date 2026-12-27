@@ -79,7 +79,7 @@ function frameKeys(keys){
   if(!group.length)return fullView();
   frameBox(Math.min(...group.map(p=>p.a)),Math.min(...group.map(p=>p.b)),Math.max(...group.map(p=>p.c)),Math.max(...group.map(p=>p.d)));
 }
-function regionAt(x,y){
+function regionAt(x,y,strict=false){
   if(dirty)drawMap();
   const [a,b]=toMap(x,y);
   base.save();base.resetTransform();
@@ -90,6 +90,7 @@ function regionAt(x,y){
     }
   }
   base.restore();if(target)return target.key;
+  if(strict)return null;
   let closest=Infinity,near;
   for(const k of powers){
     const [,u,v]=atlas[k].cities[0],[px,py]=toPixel(u,v);
@@ -113,20 +114,22 @@ function ruler(){
   document.querySelector('#scale span').textContent=Number(n.toPrecision(2))+' km';
   document.querySelector('#scale b').style.width=n/km+'px';
 }
+function defaultNationColor(owner){return paintByCode[owner]||hues[(owner.charCodeAt(0)*7+owner.charCodeAt(1)*5)%hues.length];}
 function countryFill(key){
   const owner=sovereign(world,key);
   if(!owner)return key==='GL'?'#49677b':'#49657b';
-  return paintByCode[owner]||hues[(owner.charCodeAt(0)*7+owner.charCodeAt(1)*5)%hues.length];
+  return nationColorOverride(world,owner)||defaultNationColor(owner);
 }
 const alliancePalette=['#4ec4ac','#d8a763','#8d92ec','#df8db8','#80b9d4','#c3ce79','#e19b85','#a3acc4'];
 function allianceColor(group){
   return alliancePalette[world.alliances.indexOf(group)%alliancePalette.length]||'#4ec4ac';
 }
 function displayFill(key){
+  if(settings.treasuryView){const root=sovereign(world,key);return root?treasuryBands[treasuryBand(treasury(world,root))].color:'#536577';}
   if(!settings.allianceView)return countryFill(key);
   const group=allianceOf(world,key);return group?allianceColor(group):'#536577';
 }
-function drawUnitMark(x,y,type,size,fill,edge,isBase,angle=0){
+function drawUnitMark(x,y,type,size,fill,edge,isBase,angle=0,motion=null){
   if(!fits(x,y,size*2))return;
   gc.save();gc.translate(x,y);
   const glyph=smallArt[type]||smallArt[0];
@@ -145,6 +148,33 @@ function drawUnitMark(x,y,type,size,fill,edge,isBase,angle=0){
     gc.fillStyle='#f0f4fa';gc.fill(glyph,'evenodd');
   }
   gc.restore();
+}
+// Draw at most one badge per alliance at a visible member anchor; smaller
+// alternatives can be used if the largest is off-screen or overlaps labels.
+function drawAllianceBadges(g,k){
+ const drawn=new Set();if(!settings.allianceView||!settings.allianceLabels)return drawn;
+ const top=document.getElementById('head').getBoundingClientRect().bottom+12,bottom=mapBottom()-14;
+ const candidates=[];
+ for(const key of centers){
+  const a=paths[key],[x,y]=toPixel(...a.center);
+  if(x<0||x>W||y<top||y>bottom||a.area*k*k<4)continue;
+  candidates.push({key,x,y,area:a.area});
+ }
+ for(const {group,candidates:points} of allianceLabelCandidates(world,candidates)){
+  const raw=allianceLabel(world,group),short=raw.length>25?raw.slice(0,24)+'…':raw;
+  const label=short+' · '+group.length,face='700 12px Inter,Arial';g.font=face;
+  const width=g.measureText(label).width+20;
+  for(const point of points){
+   const x=point.x,y=point.y-23;
+   if(x-width/2<8||x+width/2>W-8||y-12<top||y+12>bottom)continue;
+   if(labels.some(l=>Math.abs(l.x-x)<(l.width+width)/2+6&&Math.abs(l.y-y)<26))continue;
+   g.save();g.fillStyle='#11293be8';g.strokeStyle=allianceColor(group);g.lineWidth=1.3;
+   g.beginPath();g.roundRect(x-width/2,y-12,width,24,6);g.fill();g.stroke();
+   nameAt(g,label,x,y,face,'#eef9ff',null);g.restore();
+   labels.push({x,y,width});drawn.add(group);break;
+  }
+ }
+ return drawn;
 }
 function drawMap(){
   dirty=false;const g=base,k=view.k;
@@ -210,6 +240,7 @@ function drawMap(){
   }
   g.restore();
   labels=[];
+  const labeledAlliances=drawAllianceBadges(g,k);
   const labelGroups=new Map();
   for(const key of centers){
     const root=sovereign(world,key)||key;
@@ -222,9 +253,10 @@ function drawMap(){
     const item=labelGroups.get(owner);if(!item||!nations.has(owner))continue;
     const key=item.anchor,a=paths[key],span=item.span*k;
     const selected=picks.includes(owner);
+    if(!selected&&labeledAlliances.has(allianceOf(world,owner)))continue;
     const [x,y]=toPixel(...a.center);
     if(!fits(x,y,10)||warAt(world,owner)&&k>8)continue;
-    const name=(smallNames[owner]||atlas[owner].name).toUpperCase();
+    const name=(nationNameOverride(world,owner)||smallNames[owner]||atlas[owner].name).toUpperCase();
     let font=clamp(Math.sqrt(span)*1.16,11,19);
     if(k>80&&span>W*1.6)continue;
     if((!settings.labels||span<name.length*5.45||span<32)&&!selected)continue;
@@ -274,7 +306,7 @@ function drawBattle(s){
   const p=view.k/s.k,w=s.W*p,h=s.H*p,[x,y]=toPixel(s.x,s.y);
   if(x>W||y>H||x+w<0||y+h<0)return;
   const strategic=isStrategic(s);
-  if(!strategic&&s.ticks>0&&!settings.allianceView){
+  if(!strategic&&s.ticks>0&&!settings.allianceView&&!settings.treasuryView){
     if(s.pathVersion!==s.version){s.pathVersion=s.version;s.frontLine=contours(s)}
     gc.save();placeWorld(gc);
     if(!s.clip){
@@ -306,8 +338,8 @@ function drawBattle(s){
   for(const b of s.bases){
     const [a,c]=loc(s,b.x,b.y);drawUnitMark(a,c,b.type,r*1.35,b.side?'#712b39':'#153e65',ink[b.side],true);
   }
-  for(const u of s.units){
-    const [a,b]=loc(s,u.x,u.y);drawUnitMark(a,b,u.type,Math.max(2.3,r*.85),u.side?'#8e2230':'#143d8d',ink[u.side],false,u.angle);
+  for(const u of [...s.units.filter(u=>!airbornePiece(u)),...s.units.filter(airbornePiece)]){
+    const [a,b]=loc(s,u.x,u.y);if(!fits(a,b,96))continue;const m=UnitMotion.sample(u,world.time,.18);drawUnitMark(a,b,u.type,Math.max(2.3,r*(airbornePiece(u)?1.12:.85)),u.side?'#8e2230':'#143d8d',ink[u.side],false,m.angle,m);
   }
   for(let sh of s.shots){
     const [a,b]=loc(s,sh.tx,sh.ty);
@@ -342,7 +374,7 @@ function drawGarrisons(){
       continue;
     }
     for(const b of g.bases){const [x,y]=toPixel(b.x,b.y);drawUnitMark(x,y,b.type,r*1.25,'#1d3047',color,true)}
-    for(const u of g.units){const [x,y]=toPixel(u.x,u.y);drawUnitMark(x,y,u.type,Math.max(3,r*.75),'#24384c',color,false,u.angle)}
+    for(const u of [...g.units.filter(u=>!airbornePiece(u)),...g.units.filter(airbornePiece)]){const [x,y]=toPixel(u.x,u.y);if(!fits(x,y,96))continue;const m=UnitMotion.sample(u,world.time,11);drawUnitMark(x,y,u.type,Math.max(3,r*(airbornePiece(u)?1.05:.75)),'#24384c',color,false,m.angle,m)}
   }
 }
 function draw(){

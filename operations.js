@@ -71,7 +71,7 @@ function assign(s,x,y,side,type){
     s.cool[side]=16;
     const src=s.bases.filter(b=>b.side===side).sort((a,b)=>square(a,{x,y})-square(b,{x,y}))[0];
     if(src)s.shots.push({x:src.x,y:src.y,tx:x,ty:y,side,ttl:1.1,heavy:true,raid:true});
-    for(let a of [...s.bases,...s.units])if(a.side!==side&&square(a,{x,y})<15**2)a.hp-=a.isBase?19:24;
+    for(let a of [...s.bases,...s.units])if(a.side!==side&&!airbornePiece(a)&&square(a,{x,y})<15**2)a.hp-=a.isBase?19:24;
     return '';
   }
   let base=baseAt(x,y,side,type);s.bases.push(base);s.roads=null;

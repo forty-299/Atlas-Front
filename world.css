@@ -186,3 +186,82 @@ body:not(.active) #nav{top:45%;bottom:auto;left:auto;right:var(--pad);transform:
 body:not(.active) #nav button+button{border-left:0;border-top:1px solid #bed9ed1f}
 body:not(.active) #signature{top:auto;bottom:calc(var(--bottom) + 18px);left:var(--pad)}
 @media(max-width:680px){#mapPrompt{gap:5px;padding:7px;max-width:calc(100% - 2*var(--pad));width:max-content}#mapPrompt span{font-size:12px}#mapPrompt button{min-height:32px;padding:0 7px;font-size:11px}body:not(.active) #nav{top:42%}}
+#modelLab{font-weight:800;font-size:13px;color:#bfe6ff}
+#modelPreview{display:block;width:min(100%,270px);height:auto;aspect-ratio:1;margin:8px auto;background:radial-gradient(ellipse at center,#385062 0%,#152c41 64%,#0d2031 100%);border:1px solid #66879b66;border-radius:12px}
+.modelChoices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modelChoices label{min-width:0;font-size:13px}
+.modelChoices select{width:100%;max-width:100%;color:#edf6ff;background:#122639;border:1px solid #58778c;padding:9px 5px;border-radius:6px}
+#modelStatus{margin:5px 0;font-size:12px}
+#modelAngle{width:100%;accent-color:#ffc860;margin:12px 0}
+#dialog #modelAngle{display:block!important;width:100%!important;min-width:100px!important;max-width:none!important}
+.motionSettings{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
+#dialog .motionSettings label{display:flex;align-items:center;gap:6px;font-size:13px}
+#dialog .motionSettings input{width:16px;min-width:16px;height:16px;accent-color:#ffc860;padding:0}
+
+/* Compact political timeline; independent from the map and gameplay. */
+#timelineList{display:grid;gap:7px;max-height:min(40dvh,380px);overflow-y:auto;overscroll-behavior:contain}
+.timelineEvent{display:grid;grid-template-columns:54px minmax(0,1fr);gap:10px;padding:11px 10px;background:#142a3a;border:1px solid #587486;border-radius:7px;font-size:14px;line-height:1.4}
+.timelineEvent time{font:700 14px Barlow;color:var(--gold);font-variant-numeric:tabular-nums}
+#eventCount{color:#acc3d5}
+.checkpointButtons{display:flex;gap:7px;flex-wrap:wrap}.checkpointButtons button{flex:1;min-width:110px}#checkpointStatus:empty{display:none}
+
+/* Read-only nation ledger */
+#ledgerQuery{width:100%;border:1px solid #587486;border-radius:7px;background:#102133;color:#edf4fb;padding:10px 12px;font:inherit}
+.ledgerFilters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#ledgerList{max-height:min(48vh,390px);overflow:auto;display:flex;flex-direction:column;gap:4px}
+#dialog .ledgerRow{width:100%;display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;padding:8px;min-height:48px}
+#dialog .ledgerIdentity{min-width:0;display:grid;gap:3px}
+#dialog .ledgerIdentity strong{overflow-wrap:anywhere;font-size:13px}
+#dialog .ledgerIdentity small{font-size:11px;color:#b0c7dc}
+#dialog .ledgerBalance{font-size:12px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;color:#d6ebb5}
+@media(max-width:420px){#dialog .ledgerRow{grid-template-columns:25px minmax(0,1fr);gap:5px}#dialog .ledgerBalance{grid-column:2;text-align:left}}
+
+/* Compact, read-only fictional treasury legend, above the map and clear of
+   the transport bar, studio logo and the political action prompt. */
+#treasuryLegend{position:absolute;top:calc(var(--top) + var(--header) + 72px);left:50%;transform:translateX(-50%);z-index:1;max-width:calc(100% - 2*var(--pad));width:max-content;padding:7px 10px;font-size:11px;background:#0e1d2de8;border:1px solid #748ea24d;color:#e2ecf5}
+#treasuryLegend[hidden]{display:none}
+#treasuryLegend>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+#treasuryLegendClose{border:0;padding:0 5px;min-height:24px;min-width:26px;color:#d4e3ee;background:#24384a;border-radius:4px;font-size:18px}
+#treasuryLegendBands{display:flex;flex-wrap:wrap;gap:5px 11px;margin-top:4px}
+#treasuryLegendBands span{display:flex;align-items:center;gap:4px;white-space:nowrap}
+#treasuryLegendBands i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #ffffff35}
+@media(max-width:680px){#treasuryLegend{top:calc(var(--top) + var(--header) + 57px);font-size:10px;width:min(280px,calc(100% - 2*var(--pad)));padding:5px 8px}#treasuryLegendBands{gap:4px 8px}}
+@media(max-height:530px){#treasuryLegend{top:calc(var(--top) + var(--header) + 43px)}}
+
+#dialog .bookmarkFilter{display:flex;align-items:center;gap:9px;font-size:13px;padding:5px 0}
+#dialog .bookmarkFilter input{width:18px;height:18px;accent-color:#9bc6ea;flex:none}
+#nationBookmark[aria-pressed="true"]{color:#f5ce79;border-color:#b89249}
+
+#dialog textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:78px;max-height:180px;padding:10px;color:#eef5fa;background:#0e2030;border:1px solid #617b8b;border-radius:6px;font:inherit}
+#dialog #journalList{display:grid;gap:8px;max-height:38vh;overflow:auto}
+#dialog .journalCard{background:#142a3a;border:1px solid #617b8b;border-radius:8px;padding:10px;min-width:0}
+#dialog .journalCard p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 10px}
+#dialog .journalCard button{width:auto;min-height:30px;font-size:12px}
+
+#dialog #allianceResults{display:grid;gap:8px;max-height:48vh;overflow:auto}
+#dialog .allianceCard .allianceTotals{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+#dialog .allianceTotals span{padding:6px;background:#0c1d2b;border-radius:4px;font-size:11px;min-width:0;overflow-wrap:anywhere}
+#dialog .allianceTotals b{display:block;font-size:14px;color:#c9e5f1;margin-top:2px}
+#dialog .allianceCard .allianceInspect{display:flex;align-items:center;gap:8px;flex:1;min-width:0;text-align:left;padding:6px 8px}
+#dialog .allianceInspect span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dialog .allianceInspect small{display:block;font-size:10px;margin-top:2px;color:#a8c1d5}
+
+/* Read-only relationship browser, sharing the compact ledger row design. */
+#relationQuery{width:100%;border:1px solid #587486;border-radius:7px;background:#102133;color:#edf4fb;padding:10px 12px;font:inherit}
+#relationResults{max-height:min(45vh,360px);overflow:auto;display:grid;gap:4px}
+.relationTotals{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:8px}
+.relationTotals b{padding:7px 3px;background:#102133;border-radius:5px;text-align:center;font-size:12px;color:#d0e3ef}
+.relationBadge{padding:4px 6px;border-radius:4px;font-size:11px;white-space:nowrap;text-align:center;background:#253d4e;color:#d0e3ef}
+.relationBadge.allied{background:#214841;color:#b1ebd3}
+.relationBadge.conflict{background:#583737;color:#ffd2c5}
+@media(max-width:420px){#dialog .relationBadge{grid-column:2;justify-self:start}}
+
+#transferQuery{width:100%;border:1px solid #587486;border-radius:7px;background:#102133;color:#edf4fb;padding:9px;font:inherit}
+.transferBalance{display:flex;justify-content:space-between;gap:8px;padding:9px;border-radius:6px;background:#102133;font-size:12px;color:#bed4e5}.transferBalance b{color:#d6ebb5;text-align:right}
+#transferPreview{font-variant-numeric:tabular-nums}
+
+.colorPreview{display:flex;align-items:center;gap:12px;padding:8px;background:#102133;border-radius:6px;font-variant-numeric:tabular-nums}
+.colorSample{width:44px;height:28px;border-radius:5px;border:1px solid #dce8ef88}
+.colorPresets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#dialog .colorPresets button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;min-width:0;padding:5px}
+.colorPresets i{display:block;width:24px;height:15px;border-radius:3px;border:1px solid #dce8ef66}

@@ -1,25 +1,30 @@
 # Atlas Front · World Command
-**Forty Studios — v9: Map-first Interface**
 
-[Play online for free](https://forty-299.github.io/Atlas-Front/)
+**Forty Studios — v19: Alliance Map Focus**
 
-You are the observer of a fictional political world. Select countries, form alliances, watch conflicts, make peace, or intervene in the sandbox. No nation is your permanent faction.
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v19 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v19.zip)
 
-- 196 starting countries, interactive alliance and political maps.
-- Unobstructed map-first interface; troop tools appear in battle and a small selection prompt appears only when needed. Tap a country for its political inspector and editable fictional treasury. Declare war selects the attacker first; pick an opponent and confirm.
-- Abstract transport slots make game pieces cross in groups.
-- View diplomatic history, create and leave alliances, and make peace.
-- Independent fictional nations develop and prepare game pieces, then justify conflicts with land neighbors for 24 simulation seconds before declaring. The observer can disable AI politics. No real-world political or military data is used.
-- Persistent standing forces, move and patrol orders, stationary forts.
-- Larger directional troop symbols with distinct fighter and bomber silhouettes.
-- Pause, speed controls, zoom, locally saved worlds, and optional battle intervention.
-- Separate Skirmish, World Conquest and Battle Royale modes.
+You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
 
-## Offline play
+## What's new since v9
 
-[Download Atlas Front v9](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v9.zip), extract and open `index.html` in a modern browser. No install required. Online and offline saves belong to their own browser origins.
+- **Politics:** country and world histories, searchable Nation Ledger, custom nation names and map colors, named alliances and diplomatic relations.
+- **Alliance map:** alliance dashboard, member search, labels and a control to frame an entire alliance.
+- **Economy:** editable fictional treasuries, credit transfers and a separate treasury map.
+- **Your world:** nation bookmarks, observer journal and three separate checkpoints. Automatic saves remain local.
+- **Presentation:** animated Forty Studios introduction, classic directional 2D game pieces and map-first controls.
+- **Sandbox:** select a country for its political inspector; place game pieces from the Spawn menu on a country. Pause, zoom, change time speed, and explore separate Skirmish, World Conquest and Battle Royale modes.
+
+## Downloads
+
+| Edition | Download |
+|---|---|
+| Latest v19 | [Atlas-Front-v19.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v19.zip) |
+| Previous v9 | [Atlas-Front-v9.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v9.zip) |
+| Previous v8 | [Atlas-Front-v8.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v8.zip) |
+
+Extract the ZIP, then open `index.html` in a modern browser. No install required. Online and offline saves belong to their own browser origins. The browser update keeps the original public save key.
 
 ## Credits
 
 Forty Studios. Illustrative world geography is derived from Natural Earth; Inter and Barlow fonts are distributed under the included SIL Open Font Licenses. All political events, wars, units and outcomes are fictional game abstractions.
-

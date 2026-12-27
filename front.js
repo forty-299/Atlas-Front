@@ -13,6 +13,11 @@ const classes=[
   ['Bomber',3,7,8,20,8,1.6,15,.1]
 ];
 const airType=type=>type===2||type===9;
+// Arcade piece layers: ground pieces and stationary bases cannot interact
+// with airborne pieces; only the mobile fighter class can damage them.
+const airbornePiece=p=>!!p&&!p.isBase&&airType(p.type);
+const pieceCanInteract=(a,b)=>!!b&&b.hp>0&&(!airbornePiece(b)||(!a.isBase&&a.type===2));
+const samePieceLayer=(a,b)=>airbornePiece(a)===airbornePiece(b);
 const square=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 function bounds(arr){
   let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;
@@ -99,6 +104,20 @@ function seedBases(s){
 function fieldIndex(s,x,y){
   const i=Math.round(x),j=Math.round(y);
   return i>=0&&i<s.W&&j>=0&&j<s.H?j*s.W+i:-1;
+}
+// Pure geometry, independent of unit class or objective. A diagonal step
+// may not squeeze through a blocked map corner.
+function passableStep(s,x,y,nx,ny){
+  const start=fieldIndex(s,x,y),end=fieldIndex(s,nx,ny);
+  if(end<0||!s.mask[end])return false;
+  if(start<0||!s.mask[start])return true;
+  const a=Math.round(x),b=Math.round(y),c=Math.round(nx),d=Math.round(ny);
+  return (a===c||b===d)||!!(s.mask[fieldIndex(s,c,b)]&&s.mask[fieldIndex(s,a,d)]);
+}
+function boundaryStep(s,u,nx,ny,fx,fy){
+  if(passableStep(s,u.x,u.y,nx,ny))return {x:nx,y:ny,corrected:false};
+  if(passableStep(s,u.x,u.y,fx,fy))return {x:fx,y:fy,corrected:true};
+  return {x:u.x,y:u.y,corrected:true};
 }
 function beginFront(s){
   resetOps(s);s.naval=null;s.original=s.bases.map(b=>({...b}));s.units=[];s.shots=[];s.win=-1;
@@ -191,15 +210,17 @@ function stepFront(s){
       if(u.hp<=0)continue;
       const spec=classes[u.type],range=spec[3];u.cd-=dt;
       const rally=s.rally[side];
-      if(!u.goal||u.goal.hp<=0||(u.id+s.ticks)%5===0||u.isBase){
+      if(!pieceCanInteract(u,u.goal)||(u.id+s.ticks)%5===0||u.isBase){
         let best=Infinity,goal=null;
         for(const b of enemy){
+          if(!pieceCanInteract(u,b))continue;
           let d=square(b,u);
           if(rally&&!u.isBase&&u.type!==6&&d>range**2)d+=square(rally,b)*2.7;
           if(d<best){best=d;goal=b}
         }
         let attention=Math.min(best*1.17,(range+9)**2);
         for(const v of foes){
+          if(!pieceCanInteract(u,v))continue;
           const d=square(v,u);
           if(d<attention){attention=d;goal=v}
         }
@@ -212,7 +233,7 @@ function stepFront(s){
       if(d>range&&u.type===6)[tx,ty]=sail(s,u,tx,ty);
       else if(d>range)[tx,ty]=steer(s,u,tx,ty,road);
       u.angle=Math.atan2(ty,tx);
-      if(d<range&&u.cd<=0){
+      if(d<range&&u.cd<=0&&pieceCanInteract(u,target)){
         u.cd=spec[6]*(.8+randomFront(s)*.4);
         target.hp-=spec[5];
         s.shots.push({x:u.x,y:u.y,tx:target.x,ty:target.y,side,ttl:.23,heavy:u.type>0});
@@ -224,7 +245,7 @@ function stepFront(s){
         for(let j=by-1;j<=by+1;j++)for(let i=bx-1;i<=bx+1;i++){
           const near=buckets.get(j*256+i);if(!near)continue;
           for(let v of near){
-            if(v===u||v.side!==side)continue;
+            if(v===u||v.side!==side||!samePieceLayer(u,v))continue;
             const ds=square(v,u);
             if(ds>13)continue;
             const sep=(3.6-Math.sqrt(ds))/(Math.sqrt(ds)+.03);
@@ -235,13 +256,21 @@ function stepFront(s){
       }
       const sway=.17*Math.sin(u.phase+s.time*.91);
       const speed=spec[2]*(d<range*.76?0:1)*(s.mask[fieldIndex(s,u.x,u.y)]||airType(u.type)?1:1.7);
-      let vx=speed*(tx-ty*sway)+u.dx*1.75,vy=speed*(ty+tx*sway)+u.dy*1.75;
+      let vx=speed*(tx-ty*sway)+(u.dx||0)*1.75,vy=speed*(ty+tx*sway)+(u.dy||0)*1.75;
       let norm=Math.max(1,Math.hypot(vx,vy)/(spec[2]*1.65));
       const nx=clamp(u.x+dt*vx/norm,1,s.W-2),ny=clamp(u.y+dt*vy/norm,1,s.H-2);
       if(u.type===6){if(s.sea[fieldIndex(s,nx,ny)]){u.x=nx;u.y=ny}}
-      else if(airType(u.type)||road[fieldIndex(s,u.x,u.y)]<0||s.mask[fieldIndex(s,nx,ny)]){if(allowGameTransfer(s,u,nx,ny,transfer)){u.x=nx;u.y=ny}}
-      else if(s.mask[fieldIndex(s,nx,u.y)])u.x=nx;
-      else if(s.mask[fieldIndex(s,u.x,ny)])u.y=ny;
+      else if(airType(u.type)||road[fieldIndex(s,u.x,u.y)]<0){if(allowGameTransfer(s,u,nx,ny,transfer)){u.x=nx;u.y=ny}}
+      else {
+        // Generic map-piece collision: don't turn a blocked two-axis step
+        // into an unrelated slide along the edge. Drop decorative sway and
+        // crowd displacement first, preserving the existing movement vector.
+        const fallbackX=clamp(u.x+dt*speed*tx,1,s.W-2);
+        const fallbackY=clamp(u.y+dt*speed*ty,1,s.H-2);
+        const next=boundaryStep(s,u,nx,ny,fallbackX,fallbackY);
+        u.x=next.x;u.y=next.y;
+        if(next.corrected){u.dx=0;u.dy=0;}
+      }
     }
   }
   s.units=s.units.filter(a=>{if(a.hp<=0)s.kills[1-a.side]++;return a.hp>0});
@@ -306,7 +335,7 @@ function roadMap(s,opposing){
   while(head<tail){
     const i=queue[head++];
     for(const off of steps){
-      if(mask[i+off]&&travel[i+off]===-1){
+      if(mask[i+off]&&travel[i+off]===-1&&passableStep(s,i%W,(i/W)|0,(i+off)%W,((i+off)/W)|0)&&Math.abs((i+off)%W-i%W)<=1){
         travel[i+off]=travel[i]+1;queue[tail++]=i+off;
       }
     }
@@ -324,7 +353,7 @@ function steer(s,u,tx,ty,road){
   let best=-1e6,ax=0,ay=0;
   for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
     const j=i+y*s.W+x;
-    if(road[j]<0||road[j]>=road[i])continue;
+    if(j<0||j>=road.length||!x&&!y||road[j]<0||road[j]>=road[i]||!passableStep(s,i%s.W,(i/s.W)|0,i%s.W+x,((i/s.W)|0)+y))continue;
     const score=(x*tx+y*ty)/Math.hypot(x,y);
     if(score>best){ax=(j%s.W)-u.x;ay=(j/s.W|0)-u.y;best=score}
   }
