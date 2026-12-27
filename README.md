@@ -1,10 +1,17 @@
 # Atlas Front · World Command
 
-**Forty Studios — v25: Revolts and Flags**
+**Forty Studios — v26: Civil Wars and Coups**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v25 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v25.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v26 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v26.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
+
+## New in v26
+
+- Revolts create a rival political faction with its own randomly generated flag, support score and persistent civil-war state. The incumbent keeps its name, flag, treasury and territory until a settlement.
+- The map shows a schematic split and civil-war badge. Open Revolts to inspect both sides, negotiate peace or choose a political outcome. Civil-war support changes while time runs. A separate **Stage coup** action changes the government immediately.
+- An independence revolt in an occupied territory must resolve before independence. Active factions and flags persist through saves and checkpoints. This is an abstract political game system, not a real-world conflict model.
+- A match between very unequal board sizes no longer automatically annexes the much larger side. Such a match ends in limited settlement instead. This changes a game ownership rule, not real national power.
 
 ## New in v25
 
@@ -50,7 +57,8 @@ You are the observer of a fictional political world. Select countries, form alli
 
 | Edition | Download |
 |---|---|
-| Latest v25 | [Atlas-Front-v25.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v25.zip) |
+| Latest v26 | [Atlas-Front-v26.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v26.zip) |
+| Previous v25 | [Atlas-Front-v25.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v25.zip) |
 | Previous v24 | [Atlas-Front-v24.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v24.zip) |
 | Previous v23 | [Atlas-Front-v23.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v23.zip) |
 | Previous v22 | [Atlas-Front-v22.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v22.zip) |

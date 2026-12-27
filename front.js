@@ -191,7 +191,7 @@ function worldMapSettlement(mask,control,winner){
   const ratio=otherCells/Math.max(1,ownCells);
   const required=ratio>=8?.90:ratio>=3?.82:.72;
   const fraction=otherCells?captured/otherCells:0;
-  return {winner,fraction,required,eligible:otherCells>0&&fraction>=required};
+  return {winner,fraction,required,eligible:otherCells>0&&ratio<3&&fraction>=required,limitedSettlement:ratio>=3};
 }
 function stepFront(s){
   if(s.win>=0)return;

@@ -59,7 +59,7 @@ function notify(message){
 function stats(){
   refreshTreasuryMap();
   $('clock').textContent=fmt(world.time);
-  $('warCount').textContent=world.wars.length;$('allianceCount').textContent=world.alliances.length;
+  $('warCount').textContent=world.wars.length+Object.keys(world.revolts.civil||{}).length;$('allianceCount').textContent=world.alliances.length;
   $('rate').textContent=speed+'×';
   $('slower').disabled=speed===speeds[0];$('faster').disabled=speed===speeds.at(-1);
   const s=current();
@@ -199,6 +199,8 @@ function peaceDialog(s){
 function eventText(e){
   const n=e.codes.map(name);
   if(e.kind==='revolt-independence')return (e.newName||n[0])+' regained independence from '+(e.oldName||n[1]);
+  if(e.kind==='civil-start')return (e.newName||'Rebels')+' began a civil war against '+(e.oldName||n[0]);
+  if(e.kind==='civil-end')return (e.oldName||n[0])+' civil war ended: '+(e.outcome==='faction'?'rebel faction prevailed':e.outcome==='government'?'government retained power':'political accord');
   if(e.kind==='revolt-government')return (e.newName||n[0])+' replaced its government and adopted a new flag';
   if(e.kind==='transfer')return n[0]+' transferred '+(Number.isFinite(e.amount)?e.amount.toLocaleString():'—')+' fictional credits to '+n[1];
   if(e.kind==='alliance-name')return 'Alliance name: '+(e.before||'Default')+' → '+(e.after||'Default');
@@ -206,7 +208,9 @@ function eventText(e){
 }
 function warsMenu(){
   pop('World history','<small class="label">Active wars · '+world.wars.length+'</small>'+
-    (world.wars.map(s=>'<div class="historyRow"><button class="warLink" data-war="'+s.id+'"><b>'+s.codes.map(k=>name(owner(k))).join(' vs ')+'</b><small>'+fmt(s.time)+'</small></button><button data-peace="'+s.id+'">Peace</button></div>').join('')||'<p>The world is at peace. Select countries to change their relations.</p>')+
+    (world.wars.map(s=>'<div class="historyRow"><button class="warLink" data-war="'+s.id+'"><b>'+s.codes.map(k=>name(owner(k))).join(' vs ')+'</b><small>'+fmt(s.time)+'</small></button><button data-peace="'+s.id+'">Peace</button></div>').join('')||'<p>No active international wars.</p>')+
+    '<small class="label">Active civil wars · '+Object.keys(world.revolts.civil||{}).length+'</small>'+
+    (Object.values(world.revolts.civil||{}).map(c=>'<button data-civil="'+c.key+'">'+escapeLabel(c.name)+' vs '+escapeLabel(name(c.owner))+' · '+Math.round(c.support*100)+'% support</button>').join('')||'<p>No active civil wars.</p>')+
     btn('more','Diplomacy',true)+btn('alliancesMenu','Alliances')+btn('toggleAI',world.ai.enabled?'Pause AI politics':'Enable AI politics')+
     '<small class="label">AI justifications · '+world.ai.plans.length+'</small>'+
     (world.ai.plans.map(p=>'<p class="report">'+name(p.a)+' against '+name(p.b)+' · '+Math.max(0,Math.ceil(p.ready-world.time))+'s remaining</p>').join('')||'<p>No pending justifications.</p>')+
@@ -214,6 +218,7 @@ function warsMenu(){
     (world.reports.length?'<small class="label">War results</small>'+world.reports.map(r=>'<p class="report">'+outcome(r)+' · '+fmt(r.duration)+'</p>').join(''):''));
   document.querySelectorAll('[data-war]').forEach(b=>b.onclick=()=>{const s=world.wars.find(w=>w.id===+b.dataset.war);close();enter(s)});
   document.querySelectorAll('[data-peace]').forEach(b=>b.onclick=()=>peaceDialog(world.wars.find(w=>w.id===+b.dataset.peace)));
+  document.querySelectorAll('[data-civil]').forEach(b=>b.onclick=()=>revoltMenu(b.dataset.civil));
   $('timeline').onclick=()=>timelineMenu();
   $('more').onclick=()=>{close();overview()};$('alliancesMenu').onclick=allianceMenu;$('toggleAI').onclick=()=>{world.ai.enabled=!world.ai.enabled;save();warsMenu()};
 }
@@ -393,12 +398,12 @@ function inspectNation(key){
   focus=0;intervening=false;peaceTool=null;diplomacyTarget=null;picks=[key,null];next=1;
   hud();refreshArea();invalidate();save();
   const bookmarked=observerBookmarks(world).includes(key);
-  const battle=warAt(world,key),group=allianceOf(world,key),counts=savedCounts(world,key)||[0,0],plan=world.ai.plans.find(p=>p.a===key);
-  pop(name(key)+' · Politics','<div class="countrySummary">'+worldFlag(key)+'<div><strong>'+name(key)+'</strong><small>'+(nationNameOverride(world,key)?'Original: '+escapeLabel(atlas[key].name)+' · ':'')+(battle?'At war':group?escapeLabel(allianceLabel(world,group)):'Independent · at peace')+' · '+territoriesOf(world,key).length+' territories</small></div></div>'+(plan?'<p>AI justification: '+name(plan.b)+' · '+Math.max(0,Math.ceil(plan.ready-world.time))+'s remaining</p>':'')+
+  const civil=civilForOwner(world,key),battle=warAt(world,key),group=allianceOf(world,key),counts=savedCounts(world,key)||[0,0],plan=world.ai.plans.find(p=>p.a===key);
+  pop(name(key)+' · Politics','<div class="countrySummary">'+worldFlag(key)+'<div><strong>'+name(key)+'</strong><small>'+(nationNameOverride(world,key)?'Original: '+escapeLabel(atlas[key].name)+' · ':'')+(civil?'Civil war · '+Math.round(civil.support*100)+'% rebel support':battle?'At war':group?escapeLabel(allianceLabel(world,group)):'Independent · at peace')+' · '+territoriesOf(world,key).length+' territories</small></div></div>'+(plan?'<p>AI justification: '+name(plan.b)+' · '+Math.max(0,Math.ceil(plan.ready-world.time))+'s remaining</p>':'')+
     '<label>Money (fictional credits)<input id="moneyValue" type="number" min="0" max="1000000000000" step="1" value="'+treasury(world,key)+'"></label>'+btn('setMoney','Set money')+btn('nationTransfer','Transfer credits')+btn('nationName','Rename nation')+btn('nationColor','Map color · '+countryFill(key))+
     '<small class="label">Diplomatic actions</small>'+
     (!battle?btn('nationWar','Declare war',true):btn('nationPeace','Make peace',true)+btn('nationObserve','Observe war'))+
-    btn('nationRevolt','Revolts and flags')+btn('nationAlliance','Form / join alliance')+(group?btn('nationLeave','Leave alliance'):'')+
+    btn('nationRevolt',civil?'View civil war':'Revolts and flags')+btn('nationAlliance','Form / join alliance')+(group?btn('nationLeave','Leave alliance'):'')+
     btn('nationForces',battle?'Place spawners':'Standing forces · '+counts[1]+' units')+
     btn('nationBookmark',bookmarked?'★ Remove bookmark':'☆ Bookmark nation')+btn('nationRelations','Diplomatic relations')+btn('nationHistory','Diplomatic timeline · '+diplomacyHistory(world,key).length)+btn('nationCenter','Center country')+btn('nationBack','Close'));
   $('nationName').onclick=()=>nationNameMenu(key);
@@ -515,35 +520,62 @@ function journalMenu(message='',query='',order='newest'){
 }
 function revoltMenu(selected=null){
  const r=world.revolts;
- pop('Revolts and flags','<p>Fictional political changes can happen while time runs. An occupied territory can regain independence; an existing sovereign can change government. Each event adopts an original generated flag. No active conflict is modified.</p>'+
+ pop('Revolts, civil wars and coups','<p>Revolts start an internal civil war with a rival flag and separate faction. The incumbent keeps its identity. A coup is an immediate government change.</p>'+
  '<label class="check"><input id="autoRevolts" type="checkbox" '+(r.enabled?'checked':'')+'>Automatic revolts</label><small>Checks occur every 2–3½ simulated minutes. '+(r.enabled?'Next check in '+Math.max(0,Math.ceil(r.nextAt-world.time))+'s.':'Automatic revolts paused.')+'</small>'+
- '<label>Choose territory<input id="revoltSearch" type="search" placeholder="Search countries and territories" autocomplete="off"></label><div id="revoltOptions" aria-label="Revolt territories"></div>'+
+ '<div id="civilList"></div><label>Choose territory<input id="revoltSearch" type="search" placeholder="Search countries and territories" autocomplete="off"></label><div id="revoltOptions" aria-label="Revolt territories"></div>'+
  '<div id="revoltPreview"></div>'+btn('revoltHistory','View revolt history · '+diplomacyHistory(world,null,'revolt').length)+btn('revoltBack',selected?'Back to country':'Back to menu'));
  const query=$('revoltSearch'),options=$('revoltOptions'),preview=$('revoltPreview');
- function renderPreview(key){
+ function showCivil(c){
   preview.replaceChildren();
-  if(!key)return;
+  const card=document.createElement('section');card.className='journalCard';
+  const title=document.createElement('strong');title.textContent='Civil war · '+name(c.owner);
+  const sides=document.createElement('div');sides.className='civilSides';
+  for(const [flag,label,score] of [[worldFlag(c.owner),name(c.owner),1-c.support],[revoltFlagSVG(c.flag),c.name,c.support]]){
+   const row=document.createElement('div');const f=document.createElement('span');f.innerHTML=flag;
+   const l=document.createElement('strong');l.textContent=label+' · '+Math.round(score*100)+'%';row.append(f,l);sides.append(row);
+  }
+  const bar=document.createElement('div');bar.className='civilMeter';bar.style.background='linear-gradient(to right,'+countryFill(c.owner)+' '+(100-c.support*100)+'%,'+revoltMapColor(c.flag)+' 0)';
+  const note=document.createElement('small');note.textContent='Abstract faction support, not geographic or military data. Resume world time to let the contest evolve.';
+  card.append(title,sides,bar,note);
+  for(const [outcome,label] of [['accord','Negotiate peace'],['government','Government prevails'],['faction','Rebel faction prevails']]){
+   const b=document.createElement('button');b.textContent=label;b.onclick=()=>{if(settleCivil(world,c.key,outcome)){save();hud();invalidate();notify('Civil war resolved');revoltMenu(selected)}};card.append(b);
+  }
+  preview.append(card);
+ }
+ function renderPreview(key){
+  preview.replaceChildren();if(!key)return;
+  const existing=civilForOwner(world,owner(key));if(existing){showCivil(existing);return;}
   const p=revoltOptions(world,key);
   if(p.error){preview.textContent=p.error;return;}
   const holder=document.createElement('section');holder.className='journalCard';
   const title=document.createElement('strong');title.textContent=p.newName;
   const flag=document.createElement('span');flag.innerHTML=revoltFlagSVG(p.flag);
-  const desc=document.createElement('p');desc.textContent=p.independence?'Regain independence from '+p.previous+'.':'Change government and adopt a new flag.';
-  const apply=document.createElement('button');apply.textContent='Confirm revolt';apply.className='primary';apply.onclick=()=>{
+  const desc=document.createElement('p');desc.textContent=p.independence?'Start an independence revolt against '+p.previous+'.':'Create a rival faction without replacing the government.';
+  const apply=document.createElement('button');apply.textContent='Start civil war';apply.className='primary';apply.onclick=()=>{
    const result=startRevolt(world,key);if(result.error){notify(result.error);renderPreview(key);return;}
-   save();hud();invalidate();notify(result.newName+(result.independence?' regained independence':' adopted a new flag'));inspectNation(key);
+   save();hud();invalidate();notify(result.newName+' began a civil war');revoltMenu(key);
   };
-  holder.append(flag,title,desc,apply);preview.append(holder);
+  holder.append(flag,title,desc,apply);
+  if(!p.independence){
+   const coup=document.createElement('button');coup.textContent='Stage coup instead';coup.onclick=()=>{
+    const result=startRevolt(world,key,'observer','coup');if(result.error){notify(result.error);return;}
+    save();hud();invalidate();notify(result.newName+' adopted a new government');inspectNation(key);
+   };holder.append(coup);
+  }
+  preview.append(holder);
+ }
+ const list=$('civilList');
+ for(const c of Object.values(r.civil||{})){
+  const b=document.createElement('button');b.className='ledgerRow';const f=document.createElement('span');f.innerHTML=revoltFlagSVG(c.flag);const l=document.createElement('span');l.textContent=c.name+' · Civil war · '+Math.round(c.support*100)+'%';b.append(f,l);b.onclick=()=>showCivil(c);list.append(b);
  }
  function render(){
   const term=query.value.trim().toLowerCase(),keys=powers.filter(k=>[atlas[k].name,k,fullName(k)].some(v=>String(v).toLowerCase().includes(term)));
-  const available=keys.sort((a,b)=>atlas[a].name.localeCompare(atlas[b].name));
-  options.replaceChildren();
+  const available=keys.sort((a,b)=>atlas[a].name.localeCompare(atlas[b].name));options.replaceChildren();
   for(const k of available){
    const button=document.createElement('button');button.type='button';button.className='ledgerRow';
    const flag=document.createElement('span');flag.innerHTML=worldFlag(owner(k));
    const label=document.createElement('span');label.className='ledgerIdentity';const title=document.createElement('strong');title.textContent=atlas[k].name;
-   const detail=document.createElement('small');detail.textContent=owner(k)===k?'Sovereign government':'Occupied by '+name(owner(k));label.append(title,detail);
+   const detail=document.createElement('small');detail.textContent=civilForOwner(world,owner(k))?'Civil war active':owner(k)===k?'Sovereign government':'Occupied by '+name(owner(k));label.append(title,detail);
    button.append(flag,label);button.onclick=()=>renderPreview(k);options.append(button);
   }
   if(!available.length)options.textContent='No matching territory.';
@@ -554,7 +586,7 @@ function revoltMenu(selected=null){
  $('revoltBack').onclick=()=>selected?inspectNation(selected):menu();
 }
 function menu(){
-  pop('Atlas Front',btn('stay','Back to map',true)+btn('newBattle','Diplomacy')+btn('list','World history')+btn('menuAlliances','Alliances')+btn('nationLedger','Nation ledger')+btn('menuBookmarks','★ Bookmarks · '+observerBookmarks(world).length)+btn('menuJournal','Observer journal · '+observerNotes(world).length)+btn('menuRevolts','Revolts · '+world.revolts.serial)+btn('modes','Game modes')+btn('guide','How to play')+btn('options','Settings')+btn('checkpoints','World checkpoints')+btn('fresh','Reset world')+
+  pop('Atlas Front',btn('stay','Back to map',true)+btn('newBattle','Diplomacy')+btn('list','World history')+btn('menuAlliances','Alliances')+btn('nationLedger','Nation ledger')+btn('menuBookmarks','★ Bookmarks · '+observerBookmarks(world).length)+btn('menuJournal','Observer journal · '+observerNotes(world).length)+btn('menuRevolts','Revolts · '+Object.keys(world.revolts.civil||{}).length+' active')+btn('modes','Game modes')+btn('guide','How to play')+btn('options','Settings')+btn('checkpoints','World checkpoints')+btn('fresh','Reset world')+
   '<small>'+(saveOK?'Your world saves automatically in this browser.':'Storage unavailable. Keep this tab open to continue.')+'</small>');
   $('stay').onclick=close;$('newBattle').onclick=()=>{close();overview()};
   $('list').onclick=warsMenu;$('menuAlliances').onclick=allianceMenu;$('nationLedger').onclick=()=>ledgerMenu();$('menuBookmarks').onclick=()=>ledgerMenu(true);$('menuJournal').onclick=()=>journalMenu();$('menuRevolts').onclick=()=>revoltMenu();$('modes').onclick=modes;$('guide').onclick=guide;$('options').onclick=()=>options();$('checkpoints').onclick=()=>checkpointsMenu();

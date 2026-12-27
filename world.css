@@ -274,3 +274,5 @@ body:not(.active) #signature{top:auto;bottom:calc(var(--bottom) + 18px);left:var
 #dialog .ledgerRow .flag{display:block;width:32px;height:23px;object-fit:contain;border-radius:2px}
 @media(max-width:420px){#dialog .ledgerRow .flag{width:25px;height:18px}}
 #dialog #revoltSearch{display:block;width:100%;height:auto;min-height:42px;box-sizing:border-box;border:1px solid #587486;border-radius:7px;background:#102133;color:#edf4fb;padding:10px 12px;font:inherit;appearance:auto}
+
+.civilSides{display:grid;gap:6px}.civilSides>div{display:flex;align-items:center;gap:8px}.civilSides .flag{width:42px;height:28px}.civilMeter{height:11px;border:1px solid #aebdce;border-radius:5px;margin:8px 0}#civilList{display:grid;gap:6px;max-height:145px;overflow:auto}

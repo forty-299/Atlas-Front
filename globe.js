@@ -71,8 +71,8 @@ function setNationName(world,key,value){
  return '';
 }
 // Revolts are abstract political sandbox events. No combat is simulated.
-// A formerly annexed map territory can regain sovereignty, while a sovereign
-// changes government and flag, retaining its border and existing institutions.
+// Civil disputes use a separate, abstract political contest. Existing map
+// identities and institutions remain intact until an explicit settlement.
 const revoltPalettes=[
  ['#17365c','#e9c46a','#ffffff'],['#115e59','#f5e9cd','#e5a548'],
  ['#782c48','#f6dbb7','#213447'],['#234b86','#eaa64d','#f8f8ee'],
@@ -86,7 +86,7 @@ function validRevoltFlag(f){
  return f&&Number.isInteger(f.palette)&&f.palette>=0&&f.palette<revoltPalettes.length&&Number.isInteger(f.pattern)&&f.pattern>=0&&f.pattern<REVOLT_PATTERNS&&Number.isInteger(f.mark)&&f.mark>=0&&f.mark<REVOLT_MARKS;
 }
 const revoltFlagKey=f=>f.palette+':'+f.pattern+':'+f.mark;
-function freshRevolts(time=0){return {enabled:true,nextAt:time+150,rng:379417222,serial:0,flags:{}};}
+function freshRevolts(time=0){return {enabled:true,nextAt:time+150,rng:379417222,serial:0,flags:{},civil:{}};}
 function normalizedRevolts(world){
  const raw=world.revolts||{},out=freshRevolts(world.time||0);
  out.enabled=typeof raw.enabled==='boolean'?raw.enabled:true;
@@ -94,6 +94,12 @@ function normalizedRevolts(world){
  out.rng=Number.isInteger(raw.rng)&&raw.rng>=0&&raw.rng<=0xffffffff?raw.rng:out.rng;
  out.serial=Number.isSafeInteger(raw.serial)&&raw.serial>=0?raw.serial:0;
  for(const key of powers){const f=raw.flags?.[key];if(sovereign(world,key)===key&&validRevoltFlag(f))out.flags[key]={palette:f.palette,pattern:f.pattern,mark:f.mark};}
+ for(const key of powers){
+  const c=raw.civil?.[key],owner=sovereign(world,key);
+  if(!c||!owner||c.owner!==owner||!validRevoltFlag(c.flag)||!Number.isFinite(c.support)||c.support<=0||c.support>=1||!Number.isFinite(c.started)||!Number.isFinite(c.nextAt))continue;
+  const title=validatedNationName(c.name);if(!title)continue;
+  out.civil[key]={key,owner,name:title,flag:{...c.flag},support:c.support,started:Math.max(0,c.started),nextAt:Math.max(0,c.nextAt),rng:Number.isInteger(c.rng)?c.rng>>>0:out.rng};
+ }
  return out;
 }
 function revoltRandom(seed){return (Math.imul(seed,1664525)+1013904223)>>>0;}
@@ -115,14 +121,16 @@ function revoltFlagSVG(f){
  art+='<g transform="translate('+cx+' '+cy+')" fill="'+c+'">'+mark+'</g>';
  return '<svg class="flag revoltFlag" viewBox="0 0 30 20" role="img" aria-label="Generated revolt flag">'+art+'</svg>';
 }
+function civilFor(world,key){return world.revolts?.civil?.[key]||null;}
+function civilForOwner(world,key){return Object.values(world.revolts?.civil||{}).find(c=>c.owner===key)||null;}
 function canRevolt(world,key){
  const owner=sovereign(world,key);
- return !powers.includes(key)||!owner?'Choose a mapped territory.':warAt(world,owner)?'Make peace before this political change.':'';
+ return !powers.includes(key)||!owner?'Choose a mapped territory.':warAt(world,owner)?'Make peace before this political change.':civilForOwner(world,owner)?'Resolve the existing civil war first.':'';
 }
-function revoltOptions(world,key){
+function revoltOptions(world,key,kind='revolt'){
  const reason=canRevolt(world,key);if(reason)return {error:reason};
  const owner=sovereign(world,key),s=world.revolts||freshRevolts(world.time);
- const used=new Set(Object.values(s.flags||{}).filter(validRevoltFlag).map(revoltFlagKey));
+ const used=new Set([...Object.values(s.flags||{}),...Object.values(s.civil||{}).map(c=>c.flag)].filter(validRevoltFlag).map(revoltFlagKey));
  let seed=(s.rng^Math.imul(key.charCodeAt(0)*257+key.charCodeAt(1),2654435761)^Math.floor(world.time*20))>>>0;
  const n=revoltPalettes.length*REVOLT_PATTERNS*REVOLT_MARKS;
  seed=revoltRandom(seed);let i=seed%n,flag;
@@ -131,31 +139,65 @@ function revoltOptions(world,key){
   if(!used.has(revoltFlagKey(flag)))break;
  }
  const original=atlas[key].name,independence=owner!==key;
- const prefix=independence?'Free ':'New ';
+ const prefix=independence?'Free ':kind==='coup'?'New ':'Rebel ';
  const newName=validatedNationName(prefix+original)||validatedNationName(original)||key;
- return {key,owner,independence,flag,seed,newName,previous:displayNationName(world,owner)};
+ return {key,owner,independence,flag,seed,newName,kind,previous:displayNationName(world,owner)};
 }
 function revoltMapColor(flag){
  const [a,b]=revoltPalettes[flag.palette];
  const rgb=[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*.52+parseInt(b.slice(i,i+2),16)*.48).toString(16).padStart(2,'0'));
  return '#'+rgb.join('');
 }
-function startRevolt(world,key,source='observer'){
- const plan=revoltOptions(world,key);if(plan.error)return plan;
+// Starting a revolt never changes the incumbent's flag, borders or treasury.
+function startRevolt(world,key,source='observer',kind='revolt'){
+ const plan=revoltOptions(world,key,kind);if(plan.error)return plan;
  const {owner,independence,flag,seed,newName,previous}=plan;
  const s=world.revolts??(world.revolts=freshRevolts(world.time));
- if(independence){
-  const count=territoriesOf(world,owner).length,balance=treasury(world,owner);
-  const share=Math.floor(balance/count);world.treasuries??={};world.treasuries[owner]=balance-share;world.treasuries[key]=share;
-  // Ownership changes only for the chosen existing territory. Saved assets
-  // remain in their owners' storage; existing peace rules handle invalid markers.
-  world.owners[key]=key;normalizeAlliances(world);
+ if(kind==='coup'&&independence)return {error:'A coup is only available inside an existing sovereign.'};
+ if(kind==='coup'){
+  world.nationNames??={};world.nationNames[key]=newName;
+  world.nationColors??={};world.nationColors[key]=revoltMapColor(flag);
+  s.flags[key]={...flag};s.rng=seed;s.serial++;
+  diplomaticEvent(world,'revolt-government',[key],{oldName:previous,newName,source,flag:{...flag}});
+  return plan;
  }
- world.nationNames??={};world.nationNames[key]=newName;
- world.nationColors??={};world.nationColors[key]=revoltMapColor(flag);
- s.flags[key]={...flag};s.rng=seed;s.serial++;
- diplomaticEvent(world,independence?'revolt-independence':'revolt-government',[key,...(independence?[owner]:[])],{oldName:previous,newName,source,flag:{...flag}});
- return {...plan};
+ s.civil??={};
+ s.civil[key]={key,owner,name:newName,flag:{...flag},support:.24+(seed%15)/100,started:world.time,nextAt:world.time+15,rng:seed};
+ s.rng=seed;s.serial++;
+ diplomaticEvent(world,'civil-start',[owner,...(independence?[key]:[])],{oldName:previous,newName,source,flag:{...flag}});
+ return plan;
+}
+// A fictional political resolution: no real-world combat or location model.
+// Rebel support is a game score, not a measurement or a tactical forecast.
+function settleCivil(world,key,outcome,source='observer'){
+ const c=civilFor(world,key);
+ if(!c||!['government','accord','faction'].includes(outcome))return false;
+ const s=world.revolts;delete s.civil[key];s.serial++;
+ const previous=displayNationName(world,c.owner);
+ if(outcome==='faction'){
+  if(c.owner!==key){
+   const count=territoriesOf(world,c.owner).length,balance=treasury(world,c.owner),share=Math.floor(balance/count);
+   world.treasuries??={};world.treasuries[c.owner]=balance-share;world.treasuries[key]=share;
+   world.owners[key]=key;normalizeAlliances(world);
+  }
+  world.nationNames??={};world.nationNames[key]=c.name;
+  world.nationColors??={};world.nationColors[key]=revoltMapColor(c.flag);
+  s.flags[key]={...c.flag};
+ }
+ diplomaticEvent(world,'civil-end',[c.owner,...(c.owner!==key?[key]:[])],{oldName:previous,newName:c.name,outcome,source,flag:{...c.flag}});
+ return true;
+}
+function civilTick(world){
+ let changed=false;
+ for(const c of Object.values(world.revolts?.civil||{})){
+  if(world.time<c.nextAt)continue;
+  c.rng=revoltRandom(c.rng);c.support=Math.max(.03,Math.min(.97,c.support+((c.rng%23)-11)/100));
+  c.nextAt=world.time+15;changed=true;
+  if(c.support>=.85)settleCivil(world,c.key,'faction','automatic');
+  else if(c.support<=.10)settleCivil(world,c.key,'government','automatic');
+  else if(world.time-c.started>=240)settleCivil(world,c.key,'accord','automatic');
+ }
+ return changed;
 }
 function revoltTick(world){
  const s=world.revolts??(world.revolts=freshRevolts(world.time));
@@ -359,7 +401,7 @@ function diplomaticEvent(world,kind,codes,details={}){
   if(world.diplomaticEvents.length>96)world.diplomaticEvents.length=96;
 }
 // Read-only view: identities are the historical country codes, not today's owners.
-const diplomacyCategories={alliance:['alliance','leave','alliance-name'],economy:['money','transfer'],conflict:['justify','cancel','ai-war','war','peace','annexation'],revolt:['revolt-independence','revolt-government']};
+const diplomacyCategories={alliance:['alliance','leave','alliance-name'],economy:['money','transfer'],conflict:['justify','cancel','ai-war','war','peace','annexation'],revolt:['revolt-independence','revolt-government','civil-start','civil-end']};
 function diplomacyHistory(world,key=null,category='all'){
   const kinds=diplomacyCategories[category];
   return (world.diplomaticEvents||[]).filter(e=>
@@ -407,6 +449,7 @@ function canStart(world,a,b){
   if(sovereign(world,a)===sovereign(world,b))return 'Both territories belong to the same nation';
   if(allies(world,a,b))return 'Leave the alliance before declaring war';
   if(warAt(world,a)||warAt(world,b))return 'A country can join one active war at a time';
+  if(civilForOwner(world,sovereign(world,a))||civilForOwner(world,sovereign(world,b)))return 'Resolve the civil war before another conflict.';
   return '';
 }
 // Peace-time storage uses world-map coordinates, independent of a battle's grid.
@@ -856,8 +899,9 @@ function runWorld(world,onEnd,autonomous=false){
     const s=world.wars[j];stepFront(s);
     if(s.win!==-1){const result=resolveConflict(world,s);if(onEnd)onEnd(result)}
   }
-  if(!autonomous)return false;
-  const change=npcTick(world),revolt=revoltTick(world);return change||revolt;
+  const civil=civilTick(world);
+  if(!autonomous)return civil;
+  const change=npcTick(world),revolt=revoltTick(world);return change||revolt||civil;
 }
 function cleanUnit({goal,...unit}){return unit}
 const keepFields=['id','codes','territories','density','seed','rng','time','ticks','serial','cool','captured','kills','rally','towns','totals','nextPlan','peak','rate','unitLimit','worldTransfers'];

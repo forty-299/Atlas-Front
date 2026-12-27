@@ -275,6 +275,15 @@ function drawMap(){
     g.fillStyle=displayFill(root);g.fill(path);
     if(picks.includes(root))selection.set(root,path);
   }
+  if(!settings.allianceView&&!settings.treasuryView)for(const [key,path] of land){
+    const c=civilFor(world,key);if(!c)continue;
+    const shape=paths[key]?.group[0];if(!shape)continue;
+    const split=shape.c-(shape.c-shape.a)*c.support;
+    g.save();g.clip(path);g.fillStyle=revoltMapColor(c.flag);g.globalAlpha=.82;
+    g.fillRect(split,y0,Math.max(0,x1-split),y1-y0);
+    g.globalAlpha=1;g.strokeStyle='#f4ddad';g.lineWidth=1.2/k;g.setLineDash([4/k,4/k]);
+    g.beginPath();g.moveTo(split,y0);g.lineTo(split,y1);g.stroke();g.restore();
+  }
   for(const [key,path] of land){
     if(settings.provinces&&k>10&&sharedAdminLines[key]){
       g.save();g.clip(path);
@@ -350,6 +359,13 @@ function drawMap(){
     }
   }
   drawExtraCities(g,k);
+  for(const c of Object.values(world.revolts?.civil||{})){
+    if(!paths[c.key])continue;const [x,y]=toPixel(...paths[c.key].center);if(!fits(x,y,30))continue;
+    const label='CIVIL WAR · '+Math.round(c.support*100)+'%';
+    g.save();g.font='700 10px Inter,Arial';const width=g.measureText(label).width+12;
+    g.fillStyle='#17283bea';g.strokeStyle=revoltMapColor(c.flag);g.lineWidth=1.4;
+    g.beginPath();g.roundRect(x-width/2,y-32,width,19,5);g.fill();g.stroke();nameAt(g,label,x,y-22,'700 10px Inter,Arial','#fff',null);g.restore();
+  }
   ruler();
 }
 function drawLink(A,B,color){
