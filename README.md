@@ -1,10 +1,17 @@
 # Atlas Front · World Command
 
-**Forty Studios — v27: Infantry Icons**
+**Forty Studios — v28: Local Graphics Calibration**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v27 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v27.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v28 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v28.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
+
+## New in v28
+
+- Map-themed Forty Studios loading screen runs a brief local canvas drawing and frame-pacing benchmark with real progress and timing.
+- Automatic graphics chooses Smooth, Balanced, or Detail based on the measurement. Canvas resolution and pixel budget change only; units, rules, simulation, and save format do not.
+- Skip or benchmark failure uses a safe default if Auto is selected. Manual choice remains active.
+- Override graphics in World Command and Skirmish Settings or the Campaign game menu. Your choice is stored on this browser, separate from your saves. No hardware identifiers or benchmark data are transmitted.
 
 ## New in v27
 

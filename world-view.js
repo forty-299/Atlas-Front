@@ -101,7 +101,7 @@ function refreshArea(){
   fitZoom=Math.max(.4,Math.min((W-10)/364,(end-top-10)/181));
 }
 function resize(){
-  W=innerWidth;H=innerHeight;px=Math.min(2,devicePixelRatio||1,Math.sqrt(5.2e6/W/H));
+  W=innerWidth;H=innerHeight;px=FortyAtlasGraphics.canvasScale(W,H,devicePixelRatio||1,5.2e6);
   cv.width=bg.width=Math.round(W*px);cv.height=bg.height=Math.round(H*px);
   for(let g of [gc,base])g.setTransform(px,0,0,px,0,0);
   refreshArea();boundView();
@@ -472,3 +472,5 @@ function draw(){
     gc.clip(outside,'evenodd');gc.stroke(united);gc.restore();
   }
 }
+
+window.addEventListener("forty-atlas-graphics",()=>{resize();invalidate()});

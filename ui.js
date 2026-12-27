@@ -232,7 +232,7 @@ function help(){
   $('ok').onclick=()=>dismiss();
 }
 function menu(){
-  pop('menu','Atlas Front','<p>'+LEVELS[state.level]+' · '+clock(state.time)+' · '+state.taken+' captures</p>'+button('back','Return to battle',true)+button('picker','New battle')+button('overview','View world map')+button('instructions','How to play')+button('switchMode',royalMode?'World conquest':'Battle royale')+button('planet','World map')+button('sandbox','Skirmish')+button('restart','Restart battle')+
+  pop('menu','Atlas Front','<p>'+LEVELS[state.level]+' · '+clock(state.time)+' · '+state.taken+' captures</p>'+button('back','Return to battle',true)+button('picker','New battle')+button('overview','View world map')+button('instructions','How to play')+button('switchMode',royalMode?'World conquest':'Battle royale')+button('planet','World map')+button('sandbox','Skirmish')+button('restart','Restart battle')+FortyAtlasGraphics.controls()+
   '<p class="note">'+(canSave?'Progress saves automatically in this browser.':'Browser storage is unavailable. This session cannot save.')+'</p>');
   $('back').onclick=()=>dismiss();$('picker').onclick=()=>setup();$('overview').onclick=()=>{fit([],true);dismiss(false)};
   $('instructions').onclick=help;$('switchMode').onclick=()=>{save();location.href=royalMode?'campaign.html':'campaign.html?royale=1'};$('planet').onclick=()=>{save();location.href='./'};$('sandbox').onclick=()=>{save();location.href='./skirmish.html'};

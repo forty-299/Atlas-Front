@@ -11,7 +11,7 @@ const unproject=(a,b)=>[view.x+(a-w/2)/view.k,view.y+(b-centerY)/view.k];
 const onScreen=(a,b,r=70)=>a>-r&&b>-r&&a<w+r&&b<h+r;
 const usable=()=>({top:h<=510?72:w<680?99:93,bottom:h<=510?124:w<680?195:155});
 function size(){
-  w=innerWidth;h=innerHeight;px=Math.min(devicePixelRatio||1,2,Math.sqrt(5e6/w/h));
+  w=innerWidth;h=innerHeight;px=FortyAtlasGraphics.canvasScale(w,h,devicePixelRatio||1,5e6);
   canvas.width=base.width=Math.round(w*px);canvas.height=base.height=Math.round(h*px);
   ctx.setTransform(px,0,0,px,0,0);g.setTransform(px,0,0,px,0,0);
   let pad=usable();centerY=(h+pad.top-pad.bottom)/2;dirty=true;
@@ -312,3 +312,5 @@ function aimLine(){
   ctx.fill(new Path2D('M-18 0L-34 10L-30 0L-34 -10Z'));ctx.restore();
 }
 
+
+window.addEventListener("forty-atlas-graphics",()=>{size();dirty=true});

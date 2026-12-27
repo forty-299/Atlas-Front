@@ -31,11 +31,11 @@ function mapPrep(){
   focusMap();
 }
 function invalidate(){neutralDirty=drawNeeded=true}
-function resizeMap(){
-  W=innerWidth;H=innerHeight;ratio=Math.min(2,devicePixelRatio||1,Math.sqrt(5300000/W/H));
+function resizeMap(preserveCamera=false){
+  W=innerWidth;H=innerHeight;ratio=FortyAtlasGraphics.canvasScale(W,H,devicePixelRatio||1,5300000);
   cvs.width=sea.width=Math.round(W*ratio);cvs.height=sea.height=Math.round(H*ratio);
   for(const c of [ctx,ocean])c.setTransform(ratio,0,0,ratio,0,0);
-  focusMap();
+  if(preserveCamera===true)invalidate();else focusMap();
 }
 function focusMap(full=false){
   const top=document.getElementById('head').getBoundingClientRect().bottom+13;
@@ -254,3 +254,5 @@ function paintFront(){
   }
   drawNeeded=false;
 }
+
+window.addEventListener("forty-atlas-graphics",()=>resizeMap(true));

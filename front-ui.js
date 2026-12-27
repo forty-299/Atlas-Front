@@ -187,7 +187,7 @@ function settings(mapOnly=false){
   const rows=[['cities','City names'],['borders','Province borders'],['bases','Bases during battle'],['fire','Firing effects'],['terrain','Province shading']];
   if(!mapOnly)rows.push(['sound','Sound effects']);
   pop('settings',mapOnly?'Map layers':'Settings',rows.map(([key,name])=>'<label class="check"><input type="checkbox" id="opt'+key+'" '+(prefs[key]?'checked':'')+'>'+name+'</label>').join('')+
-    (mapOnly?'':sidePicker()+pick('production','Troop production',[.5,1,1.5,2].map(t=>[t,t+'×']),s.rate))+btn('apply','Apply',true));
+    (mapOnly?'':sidePicker()+pick('production','Troop production',[.5,1,1.5,2].map(t=>[t,t+'×']),s.rate))+(!mapOnly?FortyAtlasGraphics.controls():'')+btn('apply','Apply',true));
   $('apply').onclick=()=>{
     for(const [key] of rows)prefs[key]=$('opt'+key).checked;
     if(!mapOnly){s.rate=+$('production').value;s.focusSide=+$('team').value;s.level=+$('level').value}

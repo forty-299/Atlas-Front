@@ -642,13 +642,24 @@ function options(layers=false){
   const list=[['labels','Country and ocean names'],['cities','City names'],['provinces','Province borders'],['grid','Ocean grid']];
   if(layers)list.push(['allianceLabels','Alliance name badges (alliance map)']);
   if(!layers)list.push(['follow','Zoom to new wars'],['sound','Sound effects']);
-  const select=(id,title,opts)=>'<label>'+title+'<select id="'+id+'">'+opts.map(([v,t])=>'<option value="'+v+'" '+(settings[id]===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>';
+  // Use unique settings IDs: the persistent time-speed button already owns "rate".
+  // Preserve the current setting, including a legacy value outside the presets.
+  const select=(key,title,opts)=>{
+    const current=Number(settings[key]),choices=opts.slice();
+    if(Number.isFinite(current)&&!choices.some(([v])=>v===current))choices.unshift([current,'Current ('+current+'×)']);
+    return '<label>'+title+'<select id="setting-'+key+'">'+choices.map(([v,t])=>'<option value="'+v+'" '+(current===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>';
+  };
   pop(layers?'Map layers':'Settings',list.map(([id,t])=>'<label class="check"><input id="'+id+'" type="checkbox" '+(settings[id]?'checked':'')+'>'+t+'</label>').join('')+
-    (layers?'<label>Map colors<select id="mapColors">'+[['political','Political colors'],['alliance','Alliance blocs'],['treasury','Fictional treasury']].map(([v,t])=>'<option value="'+v+'" '+(mapColorMode()===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>':'<label class="check"><input id="autoPolitics" type="checkbox" '+(world.ai.enabled?'checked':'')+'>Independent AI nations</label>'+select('density','Starting bases for new countries',[[.35,'Sparse'],[.64,'Standard'],[1,'Dense']])+select('rate','Troop production',[[.5,'0.5×'],[1,'1×'],[1.5,'1.5×'],[2,'2×']]))+btn('apply','Apply',true));
+    (layers?'<label>Map colors<select id="mapColors">'+[['political','Political colors'],['alliance','Alliance blocs'],['treasury','Fictional treasury']].map(([v,t])=>'<option value="'+v+'" '+(mapColorMode()===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>':'<label class="check"><input id="autoPolitics" type="checkbox" '+(world.ai.enabled?'checked':'')+'>Independent AI nations</label>'+select('density','Starting bases for new countries',[[.35,'Sparse'],[.64,'Standard'],[1,'Dense']])+select('rate','Troop production',[[.5,'0.5×'],[1,'1×'],[1.5,'1.5×'],[2,'2×']]))+(!layers?FortyAtlasGraphics.controls():'')+btn('apply','Apply',true));
   $('apply').onclick=()=>{
     list.forEach(([id])=>settings[id]=$(id).checked);
     if(layers)setMapColorMode($('mapColors').value);
-    if(!layers){world.ai.enabled=$('autoPolitics').checked;settings.density=+$('density').value;settings.rate=+$('rate').value;world.wars.forEach(s=>s.rate=settings.rate)}
+    if(!layers){
+      world.ai.enabled=$('autoPolitics').checked;
+      const density=Number($('setting-density').value),rate=Number($('setting-rate').value);
+      if([.35,.64,1].includes(density)&&density!==Number(settings.density))settings.density=density;
+      if([.5,1,1.5,2].includes(rate)&&rate!==Number(settings.rate)){settings.rate=rate;world.wars.forEach(s=>s.rate=rate)}
+    }
     close();save();invalidate();
   };
 }
