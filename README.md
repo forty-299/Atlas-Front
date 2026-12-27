@@ -1,10 +1,15 @@
 # Atlas Front · World Command
 
-**Forty Studios — v22: Peace Duties and Historical Borders**
+**Forty Studios — v23: Peace Recovery**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v22 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v22.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v23 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v23.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
+
+## New in v23
+
+- Peacetime cleanup returns stranded toy map pieces to an existing valid home marker while preserving count and condition. If no home is available, the piece remains in reserve rather than frozen on another country's map. No combat routing or weapon effects changed.
+- Former national boundaries use the identical thin administrative line style only when both territories share the same sovereign. Current international boundaries remain distinct.
 
 ## New in v22
 
@@ -36,7 +41,8 @@ You are the observer of a fictional political world. Select countries, form alli
 
 | Edition | Download |
 |---|---|
-| Latest v22 | [Atlas-Front-v22.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v22.zip) |
+| Latest v23 | [Atlas-Front-v23.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v23.zip) |
+| Previous v22 | [Atlas-Front-v22.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v22.zip) |
 | Previous v21 | [Atlas-Front-v21.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v21.zip) |
 | Previous v20 | [Atlas-Front-v20.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v20.zip) |
 | Previous v19 | [Atlas-Front-v19.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v19.zip) |

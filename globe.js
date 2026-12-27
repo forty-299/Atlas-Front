@@ -393,6 +393,7 @@ function issuePeaceOrder(world,key,x,y,patrol=false,source="player"){
   if(!land&&!sea)return 'Choose your own land or open water';
   let count=0;
   for(const u of g.units){
+    if(u.peaceReserve)continue;
     if(u.type===6?!sea:airType(u.type)?false:!land)continue;
     if(source!=="player"&&u.order&&(u.order.source??"player")==="player")continue;
     delete u.peaceReturn;delete u.autoHoldUntil;delete u.peaceRetryAt;delete u.peaceEdge;
@@ -411,6 +412,35 @@ function peaceSegmentAllowed(shapes,u,x,y){
   if(d<1e-9)return true;
   const n=Math.max(1,Math.min(96,Math.ceil(d/.035)));
   for(let j=1;j<=n;j++){const f=j/n;if(!peacePointAllowed(shapes,u,u.x+(x-u.x)*f,u.y+(y-u.y)*f))return false;}
+  return true;
+}
+// Settlement cleanup for symbolic map pieces: a marker left outside its
+// own valid map area has no ordinary peace loop. Rehome it at an existing
+// compatible marker, or retain it in an off-map reserve until one is available.
+// No battle routing, combat effects, or additional game pieces are involved.
+function repairStrandedPeacePiece(world,g,u,shapes){
+  const legal=peacePointAllowed(shapes,u,u.x,u.y);
+  if(legal&&!u.peaceReserve)return true;
+  if((u.peaceRepairAt||0)>world.time)return false;
+  delete u.order;delete u.peaceRetryAt;delete u.peaceEdge;
+  let home=null;
+  for(const b of g.bases){
+    if(b.hp<=0||b.type===4||!insideShapes(shapes,b.x,b.y))continue;
+    if(u.type!==6){home=[b.x,b.y];break;}
+    if(b.type!==6)continue;
+    // Same decorative dock points used by ordinary fleet markers.
+    for(const r of [.06,.15,.3]){
+      for(let j=0;j<12;j++){
+        const x=b.x+Math.cos(j*Math.PI/6)*r,y=b.y+Math.sin(j*Math.PI/6)*r;
+        if(waterAt(x,y)){home=[x,y];break;}
+      }
+      if(home)break;
+    }
+    if(home)break;
+  }
+  if(!home){u.peaceReserve=true;u.peaceRepairAt=world.time+.5;return false;}
+  [u.x,u.y]=home;delete u.peaceReserve;delete u.peaceRepairAt;
+  u.peaceDuty='home';u.peaceReturn=true;
   return true;
 }
 function peaceHome(g,u){
@@ -470,11 +500,12 @@ function idlePeaceOrder(world,g,u,shapes,index=0){
   u.peaceRetryAt=world.time+.5;
 }
 function peaceDutySummary(g){
-  const counts={returning:0,patrolling:0,home:0,waiting:0};
+  const counts={returning:0,patrolling:0,home:0,waiting:0,reserve:0};
   if(!g)return counts;
   for(const u of g.units){
     const o=u.order;
-    if(o?.source==='peace-home')counts.returning++;
+    if(u.peaceReserve)counts.reserve++;
+    else if(o?.source==='peace-home')counts.returning++;
     else if(o)counts.patrolling++;
     else if(peaceHome(g,u))counts.home++;
     else counts.waiting++;
@@ -487,7 +518,7 @@ function resumePeaceDuties(world,key){
   const shapes=territoryShapes(world,key);
   for(let i=0;i<g.units.length;i++){
     const u=g.units[i];delete u.peaceReturn;delete u.peaceDuty;delete u.peaceEdge;delete u.peaceRetryAt;delete u.order;
-    idlePeaceOrder(world,g,u,shapes,i);
+    delete u.peaceRepairAt;if(repairStrandedPeacePiece(world,g,u,shapes))idlePeaceOrder(world,g,u,shapes,i);
   }
 }
 function stopPeaceOrders(world,key){
@@ -496,7 +527,7 @@ function stopPeaceOrders(world,key){
   const shapes=territoryShapes(world,key);
   for(let i=0;i<g.units.length;i++){
     const u=g.units[i];delete u.order;delete u.autoHoldUntil;delete u.peaceRetryAt;
-    u.peaceReturn=true;u.peaceDuty="home";delete u.peaceEdge;idlePeaceOrder(world,g,u,shapes,i);
+    u.peaceReturn=true;u.peaceDuty="home";delete u.peaceEdge;delete u.peaceRepairAt;if(repairStrandedPeacePiece(world,g,u,shapes))idlePeaceOrder(world,g,u,shapes,i);
   }
 }
 function updatePeaceOrders(world,dt){
@@ -510,12 +541,13 @@ function updatePeaceOrders(world,dt){
         u.peaceDuty=peaceDuty(u,i);
         if(['ai-roam','peace-loop'].includes(u.order?.source))delete u.order;
       }
+      if((u.peaceReserve||!u.order)&&!repairStrandedPeacePiece(world,g,u,shapes))continue;
       if(!u.order)idlePeaceOrder(world,g,u,shapes,i);
       const o=u.order;if(!o)continue;
       const dx=o.x-u.x,dy=o.y-u.y,d=Math.hypot(dx,dy),step=(Number.isFinite(o.pace)?Math.max(.22,Math.min(.66,o.pace)):.22)*dt;
       const x=d<=step?o.x:u.x+dx/d*step,y=d<=step?o.y:u.y+dy/d*step;
       const valid=airType(u.type)||(u.type===6?waterAt(x,y):insideShapes(shapes,x,y));
-      if(!valid){if(o.source==='peace-edge')u.peaceEdge=true;delete u.order;delete u.peaceRetryAt;idlePeaceOrder(world,g,u,shapes,i);continue}
+      if(!valid){if(o.source==='peace-edge')u.peaceEdge=true;delete u.order;delete u.peaceRetryAt;if(repairStrandedPeacePiece(world,g,u,shapes))idlePeaceOrder(world,g,u,shapes,i);continue}
       if(d>1e-9)u.angle=Math.atan2(dy,dx);
       u.x=x;u.y=y;
       if(d<=step){
@@ -564,7 +596,7 @@ function npcPatrol(world,key){
   let assigned=0;
   for(const u of g.units){
     if(assigned>=4)break;
-    if(u.order||u.type===6||u.peaceReturn||u.peaceDuty==="home")continue;
+    if(u.order||u.type===6||u.peaceReserve||u.peaceReturn||u.peaceDuty==="home")continue;
     for(let trial=0;trial<7;trial++){
       const a=npcRand(world.ai)*Math.PI*2,r=.10+npcRand(world.ai)*.42;
       const x=u.x+Math.cos(a)*r,y=u.y+Math.sin(a)*r;
@@ -651,6 +683,7 @@ function restoreGarrison(world,s,side){
       // Keep distant assets in reserve at their exact map position.
       if(x<1||y<1||x>s.W-2||y>s.H-2){remaining.push(record);continue}
       const j=fieldIndex(s,x,y);
+      if(kind==='units'&&record.peaceReserve){remaining.push(record);continue}
       if(kind==='units'&&record.type===6&&
         (s.mask[j]||!waterAt(record.x,record.y))){remaining.push(record);continue}
       const {order,peaceEdge,peaceRetryAt,...data}=record;const unit={...data,x,y,side};

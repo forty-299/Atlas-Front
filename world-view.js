@@ -42,7 +42,7 @@ function refreshSharedBorders(x0,y0,x1,y1){
 }
 function paintSharedBorders(g,k,formerOnly=false){
   if(!formerOnly){g.strokeStyle='#102338b5';g.lineWidth=clamp(k*.14,.85,1.65)/k;g.stroke(currentBorders);}
-  if(settings.provinces&&k>5){g.strokeStyle='#081826a8';g.lineWidth=clamp(k*.15,.8,1.5)/k;g.stroke(formerBorders);}
+  if(settings.provinces&&k>10){g.save();g.globalAlpha=clamp((k-10)/15,0,1);g.strokeStyle='#101f344f';g.lineWidth=.92/k;g.stroke(formerBorders);g.restore();}
 }
 function initCartography(){
   internationalPaths=sharedInternationalLines.map(([left,right,line])=>({...bounds(line),left,right,path:linePath(line)}));
@@ -437,7 +437,7 @@ function drawGarrisons(){
       continue;
     }
     for(const b of g.bases){const [x,y]=toPixel(b.x,b.y);drawUnitMark(x,y,b.type,r*1.25,'#1d3047',color,true)}
-    for(const u of [...g.units.filter(u=>!airbornePiece(u)),...g.units.filter(airbornePiece)]){const [x,y]=toPixel(u.x,u.y);if(!fits(x,y,96))continue;const m=UnitMotion.sample(u,world.time,11);drawUnitMark(x,y,u.type,Math.max(3,r*(airbornePiece(u)?1.05:.75)),'#24384c',color,false,m.angle,m)}
+    for(const u of [...g.units.filter(u=>!airbornePiece(u)),...g.units.filter(airbornePiece)]){if(u.peaceReserve)continue;const [x,y]=toPixel(u.x,u.y);if(!fits(x,y,96))continue;const m=UnitMotion.sample(u,world.time,11);drawUnitMark(x,y,u.type,Math.max(3,r*(airbornePiece(u)?1.05:.75)),'#24384c',color,false,m.angle,m)}
   }
 }
 function draw(){
