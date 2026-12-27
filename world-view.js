@@ -27,8 +27,9 @@ function linePath(arr){
   for(let i=2;i<arr.length;i+=2)p.lineTo(arr[i],arr[i+1]);
   return p;
 }
-let lakeShapes=[],visibleLakes=new Path2D(),mapPlaces=[];
+let lakeShapes=[],visibleLakes=new Path2D(),mapPlaces=[],internationalPaths=[];
 function initCartography(){
+  internationalPaths=sharedInternationalLines.map(([left,right,line])=>({...bounds(line),left,right,path:linePath(line)}));
   lakeShapes=decorativeLakes.map(([name,rank,rings])=>{
     const path=new Path2D();for(const a of rings)path.addPath(shapePath(a));
     return {...bounds(rings[0]),name,rank,path};
@@ -251,16 +252,17 @@ function drawMap(){
     if(!nations.has(root))nations.set(root,new Path2D());
     nations.get(root).addPath(path);
   }
+  // Single outside/coast outline instead of repeated country polygon strokes.
+  g.strokeStyle='#152839bb';g.lineWidth=2*clamp(k*.19,.62,1.23)/k;g.stroke(earth);
   for(const [root,path] of nations){
-    g.strokeStyle='#152839bb';g.lineWidth=2*clamp(k*.19,.62,1.23)/k;g.stroke(path);
     g.fillStyle=displayFill(root);g.fill(path);
     if(picks.includes(root))selection.set(root,path);
   }
   for(const [key,path] of land){
-    if(settings.provinces&&k>10&&regions[key]){
+    if(settings.provinces&&k>10&&sharedAdminLines[key]){
       g.save();g.clip(path);
       const set=paths[key];
-      if(!set.sub)set.sub=(key==='UA'?sharedUkraineAdminLines:regions[key]).map(a=>({...bounds(a),path:key==='UA'?linePath(a):shapePath(a)}));
+      if(!set.sub)set.sub=sharedAdminLines[key].map(a=>({...bounds(a),path:linePath(a)}));
       set.visibleProvinces=new Path2D();
       g.globalAlpha=clamp((k-10)/15,0,1);g.strokeStyle='#101f344f';g.lineWidth=.92/k;
       for(let p of set.sub){
@@ -271,6 +273,14 @@ function drawMap(){
     }
   }
   lakesInView(x0,y0,x1,y1,k);paintLakes(g,k);
+  const shared=new Path2D();
+  for(const p of internationalPaths){
+    if(p.a>x1||p.c<x0||p.b>y1||p.d<y0)continue;
+    if(!world.owners[p.left]||!world.owners[p.right]||sovereign(world,p.left)===sovereign(world,p.right))continue;
+    shared.addPath(p.path);
+  }
+  g.strokeStyle='#18304495';g.lineWidth=clamp(k*.12,.7,1.4)/k;g.stroke(shared);
+
   for(let [key,path] of selection){
     const side=picks.indexOf(key);
     // Draw only the portion outside the selected union. This suppresses

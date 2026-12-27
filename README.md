@@ -1,10 +1,15 @@
 # Atlas Front · World Command
 
-**Forty Studios — v20: Peace and Cartography**
+**Forty Studios — v21: Shared Boundaries**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v20 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v20.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v21 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v21.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
+
+## New in v21
+
+- Replaced independently closed administrative polygons with open shared boundary linework for 192 mapped countries or areas. Shared international line art is visible only between different current game owners; no changes to the underlying game geometry, politics or ownership.
+- The current build number is visible beside the game title. The previous release remains downloadable.
 
 ## New in v20
 
@@ -25,7 +30,8 @@ You are the observer of a fictional political world. Select countries, form alli
 
 | Edition | Download |
 |---|---|
-| Latest v20 | [Atlas-Front-v20.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v20.zip) |
+| Latest v21 | [Atlas-Front-v21.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v21.zip) |
+| Previous v20 | [Atlas-Front-v20.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v20.zip) |
 | Previous v19 | [Atlas-Front-v19.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v19.zip) |
 | Previous v9 | [Atlas-Front-v9.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v9.zip) |
 | Previous v8 | [Atlas-Front-v8.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v8.zip) |
