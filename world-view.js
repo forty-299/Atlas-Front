@@ -20,7 +20,46 @@ function shapePath(arr){
   }
   path.closePath();return path;
 }
+// These Natural Earth additions are display-only: world ownership and the
+// toy simulation's existing geometry and town objects remain unchanged.
+function linePath(arr){
+  const p=new Path2D();p.moveTo(arr[0],arr[1]);
+  for(let i=2;i<arr.length;i+=2)p.lineTo(arr[i],arr[i+1]);
+  return p;
+}
+let lakeShapes=[],visibleLakes=new Path2D(),mapPlaces=[];
+function initCartography(){
+  lakeShapes=decorativeLakes.map(([name,rank,rings])=>{
+    const path=new Path2D();for(const a of rings)path.addPath(shapePath(a));
+    return {...bounds(rings[0]),name,rank,path};
+  });
+  mapPlaces=decorativeCities.filter(([code,name,x,y])=>atlas[code]&&!atlas[code].cities.some(([n,a,b])=>n.toLowerCase()===name.toLowerCase()||Math.hypot(a-x,b-y)<.035));
+}
+function lakesInView(x0,y0,x1,y1,k){
+  visibleLakes=new Path2D();
+  for(const l of lakeShapes){
+    if(l.a>x1||l.c<x0||l.b>y1||l.d<y0||l.area*k*k<1.6)continue;
+    visibleLakes.addPath(l.path);
+  }
+}
+function paintLakes(g,k){
+  g.fillStyle='#173d57';g.fill(visibleLakes,'evenodd');
+  g.strokeStyle='#68a2bf50';g.lineWidth=.75/k;g.stroke(visibleLakes);
+}
+function drawExtraCities(g,k){
+  if(!settings.cities||k<35)return;
+  for(const [code,name,x,y,rank] of mapPlaces){
+    if(rank>5&&k<90||rank>7&&k<160)continue;
+    const [a,b]=toPixel(x,y);if(!fits(a,b)||warAt(world,code))continue;
+    const width=name.length*6+6;
+    if(labels.some(l=>Math.abs(l.x-a)<(l.width+width)/2&&Math.abs(l.y-b)<20))continue;
+    dot(g,a,b,1.8,'#f3e2b4','#203046',1);
+    nameAt(g,name,a,b+11,'600 10px Inter,Arial','#e7edf1','#1b2938ae',2.3);
+    labels.push({x:a,y:b+8,width});
+  }
+}
 function initGeometry(){
+  initCartography();
   for(const [key,geo] of Object.entries(atlas)){
     const group=geo.shapes.map(arr=>({...bounds(arr),path:shapePath(arr),key})).sort((u,v)=>v.area-u.area);
     if(!group.length)continue;
@@ -221,7 +260,7 @@ function drawMap(){
     if(settings.provinces&&k>10&&regions[key]){
       g.save();g.clip(path);
       const set=paths[key];
-      if(!set.sub)set.sub=regions[key].map(a=>({...bounds(a),path:shapePath(a)}));
+      if(!set.sub)set.sub=(key==='UA'?sharedUkraineAdminLines:regions[key]).map(a=>({...bounds(a),path:key==='UA'?linePath(a):shapePath(a)}));
       set.visibleProvinces=new Path2D();
       g.globalAlpha=clamp((k-10)/15,0,1);g.strokeStyle='#101f344f';g.lineWidth=.92/k;
       for(let p of set.sub){
@@ -231,6 +270,7 @@ function drawMap(){
       g.stroke(set.visibleProvinces);g.restore();
     }
   }
+  lakesInView(x0,y0,x1,y1,k);paintLakes(g,k);
   for(let [key,path] of selection){
     const side=picks.indexOf(key);
     // Draw only the portion outside the selected union. This suppresses
@@ -289,6 +329,7 @@ function drawMap(){
       }
     }
   }
+  drawExtraCities(g,k);
   ruler();
 }
 function drawLink(A,B,color){
@@ -325,7 +366,9 @@ function drawBattle(s){
       gc.restore();
     }
     gc.lineJoin='round';gc.lineWidth=6/p;gc.strokeStyle='#ffdc8758';gc.stroke(s.frontLine);
-    gc.lineWidth=2/p;gc.strokeStyle='#fff3b9';gc.stroke(s.frontLine);gc.restore();
+    gc.lineWidth=2/p;gc.strokeStyle='#fff3b9';gc.stroke(s.frontLine);
+    gc.save();gc.scale(s.k,s.k);gc.translate(-s.x,-s.y);paintLakes(gc,view.k);gc.restore();
+    gc.restore();
   }
   if(strategic){
     const a=s.codes.map(k=>toPixel(...paths[k].center));drawLink(a[0],a[1],'#ffdb78');

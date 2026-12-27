@@ -56,7 +56,7 @@
 <div id="toast" role="status" hidden></div>
 <div id="shade" hidden><section class="plate" role="dialog" aria-modal="true" aria-labelledby="title">
 <div class="line title"><div><small>FORTY STUDIOS &nbsp; / &nbsp; ATLAS FRONT</small><h2 id="title">Atlas Front</h2></div><button id="close" aria-label="Close" data-i="close"></button></div><div id="dialog"></div></section></div>
-<script src="atlas.js"></script><script src="regions.js"></script><script src="war.js"></script><script src="operations.js?rev=19"></script><script src="front.js?rev=19"></script><script src="art.js?rev=19"></script><script src="borders.js"></script><script src="front-map.js"></script><script src="front-ui.js"></script>
+<script src="atlas.js"></script><script src="regions.js"></script><script src="war.js"></script><script src="operations.js?rev=19"></script><script src="front.js?rev=20"></script><script src="art.js?rev=19"></script><script src="borders.js"></script><script src="front-map.js"></script><script src="front-ui.js"></script>
 <script id="forty-opening-script">
 (()=>{const intro=document.getElementById('fortyOpening');if(!intro)return;const skip=document.getElementById('fortySkip');let previous=document.activeElement,closed=false,timer=null;
 const end=()=>{if(closed)return;closed=true;clearTimeout(timer);document.removeEventListener('keydown',key,true);const restore=document.activeElement===skip;if(intro.open)intro.close();intro.remove();if(restore&&previous instanceof HTMLElement&&previous.isConnected&&previous!==document.body)previous.focus({preventScroll:true});};

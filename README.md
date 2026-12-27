@@ -1,12 +1,18 @@
 # Atlas Front · World Command
 
-**Forty Studios — v19: Alliance Map Focus**
+**Forty Studios — v20: Peace and Cartography**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v19 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v19.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v20 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v20.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
 
-## What's new since v9
+## New in v20
+
+- Peace-time pieces return to existing home markers or repeat local decorative patrol loops while time runs. The former Stop movement button is now Return to base.
+- A local match win no longer automatically transfers an entire opposing country. Whole-map ownership requires substantial opposing map-color coverage, with a stricter fictional threshold for very unequal map sizes. This is an arcade rule, not a measure of actual national military power.
+- Added 332 lake polygons worldwide, including the Great Lakes; true shared administrative boundary linework for Ukraine; and thousands of additional cartographic place labels at closer zoom. These are visual overlays, not simulation objectives or terrain mechanics.
+
+## Earlier updates since v9
 
 - **Politics:** country and world histories, searchable Nation Ledger, custom nation names and map colors, named alliances and diplomatic relations.
 - **Alliance map:** alliance dashboard, member search, labels and a control to frame an entire alliance.
@@ -19,7 +25,8 @@ You are the observer of a fictional political world. Select countries, form alli
 
 | Edition | Download |
 |---|---|
-| Latest v19 | [Atlas-Front-v19.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v19.zip) |
+| Latest v20 | [Atlas-Front-v20.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v20.zip) |
+| Previous v19 | [Atlas-Front-v19.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v19.zip) |
 | Previous v9 | [Atlas-Front-v9.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v9.zip) |
 | Previous v8 | [Atlas-Front-v8.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v8.zip) |
 
@@ -27,4 +34,4 @@ Extract the ZIP, then open `index.html` in a modern browser. No install required
 
 ## Credits
 
-Forty Studios. Illustrative world geography is derived from Natural Earth; Inter and Barlow fonts are distributed under the included SIL Open Font Licenses. All political events, wars, units and outcomes are fictional game abstractions.
+Forty Studios. Illustrative world geography and the added visual lakes, shared administrative lines and place labels are derived from [Natural Earth](https://www.naturalearthdata.com/) public-domain map data; Inter and Barlow fonts are distributed under the included SIL Open Font Licenses. All political events, wars, units and outcomes are fictional game abstractions.

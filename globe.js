@@ -395,30 +395,77 @@ function issuePeaceOrder(world,key,x,y,patrol=false,source="player"){
   for(const u of g.units){
     if(u.type===6?!sea:airType(u.type)?false:!land)continue;
     if(source!=="player"&&u.order&&(u.order.source??"player")==="player")continue;
+    delete u.peaceReturn;delete u.autoHoldUntil;delete u.peaceRetryAt;
     u.order={x,y,patrol,homeX:u.x,homeY:u.y,returning:false,source};count++;
   }
   return count? '': 'No compatible troops for this location';
 }
+// At peace, idle map tokens go back to an existing home marker or repeat
+// a local decorative loop. This changes no battle statistics or AI decisions.
+function peacePointAllowed(shapes,u,x,y){
+  return u.type===6?waterAt(x,y):insideShapes(shapes,x,y);
+}
+function peaceSegmentAllowed(shapes,u,x,y){
+  const d=Math.hypot(x-u.x,y-u.y);
+  if(d<1e-9)return true;
+  const n=Math.max(1,Math.min(96,Math.ceil(d/.035)));
+  for(let j=1;j<=n;j++){const f=j/n;if(!peacePointAllowed(shapes,u,u.x+(x-u.x)*f,u.y+(y-u.y)*f))return false;}
+  return true;
+}
+function peaceHome(g,u){
+  if(u.type===6)return null;
+  return g.bases.find(b=>b.hp>0&&b.type!==4&&Math.hypot(b.x-u.x,b.y-u.y)<.025)||null;
+}
+function idlePeaceOrder(world,g,u,shapes,index=0){
+  if(peaceHome(g,u))return;
+  if((u.peaceRetryAt||0)>world.time)return;
+  delete u.autoHoldUntil;
+  const home=u.type===6?null:g.bases.find(b=>b.hp>0&&b.type!==4&&peaceSegmentAllowed(shapes,u,b.x,b.y));
+  if(home){
+    u.order={x:home.x,y:home.y,patrol:false,homeX:u.x,homeY:u.y,returning:true,source:'peace-home'};
+    return;
+  }
+  // No usable home marker: repeat a short local loop. Fixed angles keep
+  // this visual behavior independent of the national decision random stream.
+  for(const r of [.14,.065,.025]){
+    for(let n=0;n<12;n++){
+      const a=(n+index*5)*Math.PI/6,x=u.x+Math.cos(a)*r,y=u.y+Math.sin(a)*r;
+      if(!peaceSegmentAllowed(shapes,u,x,y))continue;
+      u.order={x,y,patrol:true,homeX:u.x,homeY:u.y,returning:false,source:'peace-loop'};
+      return;
+    }
+  }
+  // A legacy record on an invalid map tile may have no legal local point.
+  // Retry instead of teleporting or endlessly scanning the same frame.
+  u.peaceRetryAt=world.time+.5;
+}
 function stopPeaceOrders(world,key){
-  for(const u of world.garrisons[sovereign(world,key)]?.units||[]){delete u.order;u.autoHoldUntil=world.time+24;}
+  key=sovereign(world,key);const g=world.garrisons[key];
+  if(!g||warAt(world,key))return;
+  const shapes=territoryShapes(world,key);
+  for(let i=0;i<g.units.length;i++){
+    const u=g.units[i];delete u.order;delete u.autoHoldUntil;delete u.peaceRetryAt;
+    u.peaceReturn=true;idlePeaceOrder(world,g,u,shapes,i);
+  }
 }
 function updatePeaceOrders(world,dt){
   for(const [key,g] of Object.entries(world.garrisons||{})){
-    if(!g.units.some(u=>u.order)||warAt(world,key))continue;
+    if(!g.units.length||warAt(world,key))continue;
     const shapes=territoryShapes(world,key);
-    for(const u of g.units){
+    for(let i=0;i<g.units.length;i++){
+      const u=g.units[i];
+      if(!u.order)idlePeaceOrder(world,g,u,shapes,i);
       const o=u.order;if(!o)continue;
       const dx=o.x-u.x,dy=o.y-u.y,d=Math.hypot(dx,dy),step=.22*dt;
+      const x=d<=step?o.x:u.x+dx/d*step,y=d<=step?o.y:u.y+dy/d*step;
+      const valid=airType(u.type)||(u.type===6?waterAt(x,y):insideShapes(shapes,x,y));
+      if(!valid){delete u.order;delete u.peaceRetryAt;idlePeaceOrder(world,g,u,shapes,i);continue}
+      if(d>1e-9)u.angle=Math.atan2(dy,dx);
+      u.x=x;u.y=y;
       if(d<=step){
-        u.x=o.x;u.y=o.y;
-        if(!o.patrol){delete u.order;u.autoHoldUntil=world.time+8;continue}
-        [o.x,o.homeX]=[o.homeX,o.x];[o.y,o.homeY]=[o.homeY,o.y];continue;
+        if(!o.patrol){delete u.order;idlePeaceOrder(world,g,u,shapes,i);continue}
+        [o.x,o.homeX]=[o.homeX,o.x];[o.y,o.homeY]=[o.homeY,o.y];
       }
-      const x=u.x+dx/d*step,y=u.y+dy/d*step;
-      // Stop at an incompatible map tile rather than teleport through it.
-      const valid=airType(u.type)|| (u.type===6?waterAt(x,y):insideShapes(shapes,x,y));
-      if(!valid){delete u.order;u.autoHoldUntil=world.time+4;continue}
-      u.angle=Math.atan2(dy,dx);u.x=x;u.y=y;
     }
   }
 }
@@ -461,7 +508,7 @@ function npcPatrol(world,key){
   let assigned=0;
   for(const u of g.units){
     if(assigned>=4)break;
-    if(u.order||u.type===6||(u.autoHoldUntil||0)>world.time)continue;
+    if(u.order||u.type===6||u.peaceReturn)continue;
     for(let trial=0;trial<7;trial++){
       const a=npcRand(world.ai)*Math.PI*2,r=.10+npcRand(world.ai)*.42;
       const x=u.x+Math.cos(a)*r,y=u.y+Math.sin(a)*r;
@@ -469,10 +516,10 @@ function npcPatrol(world,key){
       let valid=true;
       for(let step=1;step<=6;step++){const f=step/6;if(!insideShapes(shape,u.x+(x-u.x)*f,u.y+(y-u.y)*f)){valid=false;break}}
       if(!valid)continue;
-      u.order={x,y,patrol:false,homeX:u.x,homeY:u.y,returning:false,source:"ai-roam"};
+      u.order={x,y,patrol:true,homeX:u.x,homeY:u.y,returning:false,source:"ai-roam"};
       used.push(u.order);assigned++;break;
     }
-    if(!u.order)u.autoHoldUntil=world.time+6;
+    // The normal peace loop will return unassigned pieces to home.
   }
   return assigned;
 }
@@ -592,6 +639,7 @@ function resolveConflict(world,s){
   if(!world.wars.includes(s))return;
   const win=s.win;
   const result={id:s.id,codes:s.codes,owners:s.codes.map(k=>sovereign(world,k)),win,units:s.serial,time:world.time,duration:s.time};
+  if(s.mapSettlement)result.mapSettlement={...s.mapSettlement};
   storeGarrisons(world,s,result.owners,win);
   if(win>=0&&win<2&&result.owners[0]!==result.owners[1]){
     const winner=result.owners[win],loser=result.owners[1-win];

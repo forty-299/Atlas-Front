@@ -177,6 +177,22 @@ function allowGameTransfer(s,u,nx,ny,slots){
   }else if(!from&&to)slots.used[u.side]=Math.max(0,slots.used[u.side]-1);
   return true;
 }
+// World-map ownership changes require substantial coverage of the opposing
+// original game color. A local match win alone is not national surrender.
+// This is a fictional board-game rule; no real-world power data is used.
+function worldMapSettlement(mask,control,winner){
+  if(winner!==0&&winner!==1)return null;
+  const own=winner===0?1:-1,other=-own;
+  let ownCells=0,otherCells=0,captured=0;
+  for(let i=0;i<mask.length;i++){
+    if(mask[i]===own)ownCells++;
+    else if(mask[i]===other){otherCells++;if(control[i]*own>=.5)captured++;}
+  }
+  const ratio=otherCells/Math.max(1,ownCells);
+  const required=ratio>=8?.90:ratio>=3?.82:.72;
+  const fraction=otherCells?captured/otherCells:0;
+  return {winner,fraction,required,eligible:otherCells>0&&fraction>=required};
+}
 function stepFront(s){
   if(s.win>=0)return;
   const dt=.05;
@@ -291,6 +307,10 @@ function stepFront(s){
   const alive=[0,1].map(side=>s.bases.some(b=>b.side===side));
   if(!alive[0]||!alive[1]){
     s.win=alive[0]?0:alive[1]?1:2;
+    if(s.win<2&&s.worldTransfers){
+      s.mapSettlement=worldMapSettlement(s.mask,s.control,s.win);
+      if(!s.mapSettlement.eligible)s.win=2;
+    }
     if(s.win<2)for(let i=0;i<s.control.length;i++)if(s.mask[i])s.control[i]=s.win?-1:1;
     s.version++;
   }else if(s.time>=360)s.win=2;

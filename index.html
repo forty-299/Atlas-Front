@@ -4,7 +4,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#101c2a">
 <title>Atlas Front · World Command | Forty Studios</title>
 <link rel="icon" href="forty.png"><link rel="apple-touch-icon" href="forty.png">
-<link rel="stylesheet" href="front.css"><link rel="stylesheet" href="world.css?rev=19"><style id="forty-opening-style">
+<link rel="stylesheet" href="front.css"><link rel="stylesheet" href="world.css?rev=20"><style id="forty-opening-style">
 #fortyOpening{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;z-index:2147483647;display:grid;place-items:center;background:#070b12;color:#f2f5fa;font-family:system-ui,sans-serif;isolation:isolate;animation:fortyOpenOut 2.8s both;overflow:hidden;touch-action:none}
 #fortyOpening .fo-core{position:relative;display:grid;place-items:center;width:min(82vw,26rem);margin:0;text-align:center;gap:12px}
 #fortyOpening .fo-stage{position:relative;width:clamp(136px,42vw,250px);aspect-ratio:1;display:grid;place-items:center}
@@ -57,7 +57,7 @@
 <div id="hoverName" hidden></div><div id="toast" role="status" hidden></div>
 <div id="shade" hidden><section class="plate" role="dialog" aria-modal="true" aria-labelledby="title">
 <div class="line title"><div><small>FORTY STUDIOS &nbsp; / &nbsp; ATLAS FRONT</small><h2 id="title"></h2></div><button id="close" aria-label="Close" data-i="close"></button></div><div id="dialog"></div></section></div>
-<script src="atlas.js"></script><script src="regions.js"></script><script src="neighbors.js"></script><script src="war.js"></script><script src="operations.js?rev=19"></script><script src="front.js?rev=19"></script><script src="art.js?rev=19"></script><script src="borders.js"></script><script src="globe.js?rev=19"></script><script src="unit-motion.js?rev=19"></script><script src="world-view.js?rev=19"></script><script src="world-ui.js?rev=19"></script>
+<script src="atlas.js"></script><script src="map-cartography.js?rev=20"></script><script src="regions.js"></script><script src="neighbors.js"></script><script src="war.js"></script><script src="operations.js?rev=20"></script><script src="front.js?rev=20"></script><script src="art.js?rev=20"></script><script src="borders.js"></script><script src="globe.js?rev=20"></script><script src="unit-motion.js?rev=20"></script><script src="world-view.js?rev=20"></script><script src="world-ui.js?rev=20"></script>
 <script id="forty-opening-script">
 (()=>{const intro=document.getElementById('fortyOpening');if(!intro)return;const skip=document.getElementById('fortySkip');let previous=document.activeElement,closed=false,timer=null;
 const end=()=>{if(closed)return;closed=true;clearTimeout(timer);document.removeEventListener('keydown',key,true);const restore=document.activeElement===skip;if(intro.open)intro.close();intro.remove();if(restore&&previous instanceof HTMLElement&&previous.isConnected&&previous!==document.body)previous.focus({preventScroll:true});};
