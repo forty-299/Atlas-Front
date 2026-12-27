@@ -1,10 +1,14 @@
 # Atlas Front · World Command
 
-**Forty Studios — v23: Peace Recovery**
+**Forty Studios — v24: Journal Search & Export**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v23 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v23.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v24 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v24.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
+
+## New in v24
+
+- Search the observer journal by keyword, sort notes oldest or newest, and export all notes as a plain text file. Filtering never changes the saved journal, and deletion still affects only the selected note.
 
 ## New in v23
 
@@ -41,7 +45,8 @@ You are the observer of a fictional political world. Select countries, form alli
 
 | Edition | Download |
 |---|---|
-| Latest v23 | [Atlas-Front-v23.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v23.zip) |
+| Latest v24 | [Atlas-Front-v24.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v24.zip) |
+| Previous v23 | [Atlas-Front-v23.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v23.zip) |
 | Previous v22 | [Atlas-Front-v22.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v22.zip) |
 | Previous v21 | [Atlas-Front-v21.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v21.zip) |
 | Previous v20 | [Atlas-Front-v20.zip](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v20.zip) |

@@ -472,27 +472,41 @@ function modes(){
     $(id).onclick=()=>{save();location.href=url};
   }
 }
-function journalMenu(message=''){
+function journalMenu(message='',query='',order='newest'){
  const notes=observerNotes(world);
- pop('Observer journal','<p>Record what happens in your world. Notes are local to this timeline and included in checkpoints.</p><label for="journalText">New note · '+notes.length+'/'+MAX_OBSERVER_NOTES+'<textarea id="journalText" maxlength="400" rows="3" placeholder="What happened in this world?"></textarea></label><small id="journalLength">0 / 400 characters</small>'+btn('journalAdd','Add note',true)+'<p id="journalStatus" role="status"></p><div id="journalList"></div>'+btn('journalBack','Back to menu'));
+ pop('Observer journal','<p>Record what happens in your world. Notes are local to this timeline and included in checkpoints.</p><label for="journalText">New note · '+notes.length+'/'+MAX_OBSERVER_NOTES+'<textarea id="journalText" maxlength="400" rows="3" placeholder="What happened in this world?"></textarea></label><small id="journalLength">0 / 400 characters</small>'+btn('journalAdd','Add note',true)+'<p id="journalStatus" role="status"></p><div class="ledgerFilters"><label>Search notes<input id="journalQuery" type="search" placeholder="Find notes" autocomplete="off"></label><label>Sort notes<select id="journalOrder"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label></div><small id="journalCount" role="status"></small><div id="journalList"></div>'+btn('journalExport','Export all notes (.txt)')+btn('journalBack','Back to menu'));
  $('journalStatus').textContent=message;
  const input=$('journalText'),add=$('journalAdd');
  function validate(){ $('journalLength').textContent=input.value.length+' / 400 characters'; add.disabled=!input.value.trim()||notes.length>=MAX_OBSERVER_NOTES; }
  input.oninput=validate;validate();
  if(notes.length>=MAX_OBSERVER_NOTES){input.disabled=true;$('journalStatus').textContent='Journal is full. Remove a note before adding another.';}
  add.onclick=()=>{const problem=appendObserverNote(world,input.value);if(problem){$('journalStatus').textContent=problem;return;}save();journalMenu('Note saved.');};
- const list=$('journalList');
- if(!notes.length){const p=document.createElement('p');p.textContent='No notes yet.';list.append(p);}
- for(let i=notes.length-1;i>=0;i--){
-  const n=notes[i],card=document.createElement('section');card.className='journalCard';
-  const stamp=document.createElement('small');stamp.textContent='World time '+fmt(n.time);
-  const body=document.createElement('p');body.textContent=n.text;
-  const remove=document.createElement('button');remove.textContent='Remove note';remove.onclick=()=>{
-   pop('Remove this note?','<p>This deletes only the selected journal note.</p>'+btn('journalCancel','Keep note',true)+btn('journalConfirm','Remove note'));
-   $('journalCancel').onclick=()=>journalMenu();$('journalConfirm').onclick=()=>{removeObserverNote(world,i);save();journalMenu('Note removed.');};
-  };
-  card.append(stamp,body,remove);list.append(card);
+ const list=$('journalList'),search=$('journalQuery'),sort=$('journalOrder');
+ search.value=query;sort.value=order;
+ function render(){
+  const found=journalMatches(notes,search.value,sort.value);
+  $('journalCount').textContent=found.length+' of '+notes.length+' notes';
+  list.replaceChildren();
+  if(!found.length){const p=document.createElement('p');p.textContent=notes.length?'No matching notes.':'No notes yet.';list.append(p);}
+  for(const n of found){
+   const card=document.createElement('section');card.className='journalCard';
+   const stamp=document.createElement('small');stamp.textContent='World time '+fmt(n.time);
+   const body=document.createElement('p');body.textContent=n.text;
+   const remove=document.createElement('button');remove.textContent='Remove note';remove.onclick=()=>{
+    const q=search.value,o=sort.value;
+    pop('Remove this note?','<p>This deletes only the selected journal note.</p>'+btn('journalCancel','Keep note',true)+btn('journalConfirm','Remove note'));
+    $('journalCancel').onclick=()=>journalMenu('',q,o);$('journalConfirm').onclick=()=>{removeObserverNote(world,n.index);save();journalMenu('Note removed.',q,o);};
+   };
+   card.append(stamp,body,remove);list.append(card);
+  }
  }
+ search.oninput=render;sort.onchange=render;render();
+ $('journalExport').disabled=!notes.length;
+ $('journalExport').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([journalExportText(notes,fmt)],{type:'text/plain;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='Atlas-Front-Observer-Journal.txt';document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);$('journalStatus').textContent='Journal export created.';
+ };
  $('journalBack').onclick=menu;
 }
 function menu(){
@@ -545,7 +559,7 @@ function applyCheckpoint(i){
   close();overview();notify('Checkpoint '+i+' restored · world paused');
 }
 function guide(){
-  pop('How to play','<p><strong>You are the observer.</strong> No nation belongs to you. Tap a country to inspect politics, edit its fictional treasury or choose a diplomatic action. Declare war selects that country as the attacker; choose a target and confirm. Winning a local match only changes whole-country ownership if enough of the opposing original map color is controlled. Larger map-size disparities use a higher threshold. AI nations develop and justify fictional conflicts against neighbors before declaring; you can disable AI politics in World history. Your declarations are instant after choosing a target. Selection alone never starts a war. Money is editable sandbox currency; placement remains free. Use Spawn at any time to select a piece type and tap a country on the map; ownership is automatic. In peace, you can also move or patrol its standing game pieces.</p><p><strong>Alliances.</strong> Allied nations remain separate; you can view alliance blocs on the map and see all members, combined fictional credits and territories in the alliance dashboard. Search by alliance or member, sort by size or balance, and tap any member to inspect its politics. Rename any bloc using its Rename alliance button; its name follows the bloc as members join or leave. Countries can leave at any time. An ally does not automatically join a conflict.</p><p><strong>Observe or intervene.</strong> Wars run independently. Use Wars and history to watch any active war, or make peace. Tool buttons let you optionally intervene on either side. Set Stop intervening to return to observation. Each country currently fights on one front at a time. Water crossings use abstract transfer slots: ships and aircraft allow more simultaneous transfers, while other game pieces must wait for smaller groups to finish.</p><p>Conquered land joins one sovereign. Surviving troops and forts retain their locations between wars. Peace ends a war without annexing land. All diplomatic changes are saved locally. Menu → World checkpoints stores three optional independent copies before experiments. Open the Nation ledger from the game menu to browse fictional balances and alliances. Bookmark nations in their Politics panels, then find them quickly in Menu → Bookmarks. Bookmarks save with the world and checkpoints; annexed nations are removed. Menu → Observer journal records up to 30 personal notes with world timestamps, also saved in checkpoints. Its Show treasury map button colors nations by fixed fictional credit ranges. Return to political colors or change the color map in Map layers. Open the diplomacy timeline from World history, or select a country to see its own events. Filter alliances, treasury changes or conflict and peace.</p><p>Pinch or scroll to zoom. Drag to pan. Space pauses the world.</p><small>Forty Studios · fictional political sandbox. Illustrative borders from Natural Earth via QGIS.</small>'+btn('gotIt','Back to map',true));
+  pop('How to play','<p><strong>You are the observer.</strong> No nation belongs to you. Tap a country to inspect politics, edit its fictional treasury or choose a diplomatic action. Declare war selects that country as the attacker; choose a target and confirm. Winning a local match only changes whole-country ownership if enough of the opposing original map color is controlled. Larger map-size disparities use a higher threshold. AI nations develop and justify fictional conflicts against neighbors before declaring; you can disable AI politics in World history. Your declarations are instant after choosing a target. Selection alone never starts a war. Money is editable sandbox currency; placement remains free. Use Spawn at any time to select a piece type and tap a country on the map; ownership is automatic. In peace, you can also move or patrol its standing game pieces.</p><p><strong>Alliances.</strong> Allied nations remain separate; you can view alliance blocs on the map and see all members, combined fictional credits and territories in the alliance dashboard. Search by alliance or member, sort by size or balance, and tap any member to inspect its politics. Rename any bloc using its Rename alliance button; its name follows the bloc as members join or leave. Countries can leave at any time. An ally does not automatically join a conflict.</p><p><strong>Observe or intervene.</strong> Wars run independently. Use Wars and history to watch any active war, or make peace. Tool buttons let you optionally intervene on either side. Set Stop intervening to return to observation. Each country currently fights on one front at a time. Water crossings use abstract transfer slots: ships and aircraft allow more simultaneous transfers, while other game pieces must wait for smaller groups to finish.</p><p>Conquered land joins one sovereign. Surviving troops and forts retain their locations between wars. Peace ends a war without annexing land. All diplomatic changes are saved locally. Menu → World checkpoints stores three optional independent copies before experiments. Open the Nation ledger from the game menu to browse fictional balances and alliances. Bookmark nations in their Politics panels, then find them quickly in Menu → Bookmarks. Bookmarks save with the world and checkpoints; annexed nations are removed. Menu → Observer journal records up to 30 personal notes with world timestamps, also saved in checkpoints. Search notes, sort oldest or newest first and export a plain text copy. The ledger’s Show treasury map button colors nations by fixed fictional credit ranges. Return to political colors or change the color map in Map layers. Open the diplomacy timeline from World history, or select a country to see its own events. Filter alliances, treasury changes or conflict and peace.</p><p>Pinch or scroll to zoom. Drag to pan. Space pauses the world.</p><small>Forty Studios · fictional political sandbox. Illustrative borders from Natural Earth via QGIS.</small>'+btn('gotIt','Back to map',true));
   $('gotIt').onclick=close;
 }
 function options(layers=false){

@@ -146,6 +146,15 @@ function observerNotes(world){
  return raw.filter(n=>n&&Number.isFinite(n.time)&&n.time>=0&&typeof n.text==='string'&&n.text.trim()&&n.text.length<=MAX_OBSERVER_NOTE_LENGTH)
   .slice(0,MAX_OBSERVER_NOTES).map(n=>({time:n.time,text:n.text}));
 }
+// Filter by note contents, retaining original index for safe deletion.
+function journalMatches(notes,query='',order='newest'){
+ const terms=String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
+ const rows=notes.map((n,index)=>({...n,index})).filter(n=>terms.every(t=>n.text.toLowerCase().includes(t)));
+ return order==='oldest'?rows:rows.reverse();
+}
+function journalExportText(notes,formatTime){
+ return 'Atlas Front — Observer journal\n\n'+notes.map(n=>'World time '+formatTime(n.time)+'\n'+n.text).join('\n\n---\n\n')+'\n';
+}
 function appendObserverNote(world,text){
  const notes=observerNotes(world);
  if(typeof text!=='string'||!text.trim()||text.length>MAX_OBSERVER_NOTE_LENGTH)return 'Write 1–400 characters.';
