@@ -48,7 +48,8 @@ function open(){
  const skip=document.getElementById('fortySkip'),bar=document.getElementById('fortyProgress'),label=document.getElementById('fortyStatus'),stats=document.getElementById('fortyResult');
  const previous=document.activeElement,controller=typeof AbortController==='function'?new AbortController():{signal:{aborted:false},abort(){this.signal.aborted=true}};
  let closed=false,settled=false,timeout=null,exitTimer=null;
- function progress(n,txt){if(closed)return;bar.value=n;label.textContent=txt;}
+ const pct=document.createElement('span');pct.id='atlasPct';pct.style.cssText='float:right;color:#b7fbea;font-variant-numeric:tabular-nums;font-size:12px;font-weight:700';label.before(pct);
+ function progress(n,txt){if(closed||settled&&n!==100)return;bar.value=n;pct.textContent=n+'%';label.textContent=txt;}
  function close(){
   if(closed)return;closed=true;controller.abort();clearTimeout(timeout);clearTimeout(exitTimer);
   if(!settled)resolveBenchmark({profile:'balanced',measured:false});
@@ -65,7 +66,7 @@ function open(){
  }
  function finish(value){
   if(closed||settled)return;settled=true;clearTimeout(timeout);
-  resolveBenchmark(value);stats.textContent=summary()+' · '+measurementText();progress(100,'Ready to explore');
+  resolveBenchmark(value);stats.textContent=summary()+' · '+measurementText();progress(100,'Ready to explore');skip.textContent='Continue';
   exitTimer=setTimeout(close,1100);
  }
  try{intro.showModal()}catch{}skip.focus({preventScroll:true});

@@ -36,3 +36,10 @@
 @keyframes atlasRadar{to{transform:rotate(360deg)}}
 @keyframes atlasLogoReveal{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){#fortyOpening::before,#fortyOpening::after,#fortyOpening .fo-map .atlas-route,#fortyOpening .fo-map .atlas-node,#fortyOpening .fo-logo,#fortyOpening .fo-shape{animation:none!important;transform:none}#fortyOpening::after{display:none}#fortyOpening .fo-map .atlas-route{stroke-dashoffset:0}}
+#fortyOpening .fo-logo{border-radius:20%;box-shadow:0 0 0 1px #94eed754,0 0 28px #61d7b724}
+#fortyOpening .fo-route{background:#081624ea;border-color:#66969980}
+#fortyOpening .fo-route small{color:#9db8cf}
+#fortyOpening .fo-route progress{height:7px;box-shadow:0 0 12px #7ce7cf18}
+#fortyOpening .fo-route progress::-webkit-progress-value{background:linear-gradient(90deg,#4787b7,#95ffda)}
+#fortyOpening #fortySkip:focus:not(:focus-visible){outline:none}
+@media(max-width:540px){#fortyOpening .fo-route label{padding-right:38px}}
