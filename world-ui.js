@@ -130,7 +130,11 @@ function endWar(report){
   hud();refreshArea();invalidate();save();notify(summary);
 }
 function outcome(r){
-  if(r.mapSettlement&&!r.mapSettlement.eligible)return name(r.codes[r.mapSettlement.winner])+' won the local match · '+Math.round(100*r.mapSettlement.fraction)+'% map control (need '+Math.round(100*r.mapSettlement.required)+'%) · no annexation';
+  if(r.provinceSettlement?.regions.length){
+    const p=r.provinceSettlement,regions=p.regions.map(provinceLabel);
+    return name(p.winner)+' won a partial settlement · '+regions.map(escapeLabel).join(', ')+' · '+name(p.loser)+' remains independent';
+  }
+  if(r.mapSettlement&&!r.mapSettlement.eligible)return name(r.codes[r.mapSettlement.winner])+' won the local match · no connected region transferred';
   return r.win===2?name(r.codes[0])+' and '+name(r.codes[1])+' made peace':name(r.owners[r.win])+' took '+name(r.codes[1-r.win]);
 }
 function toggle(){
@@ -202,6 +206,7 @@ function eventText(e){
   if(e.kind==='civil-start')return (e.newName||'Rebels')+' began a civil war against '+(e.oldName||n[0]);
   if(e.kind==='civil-end')return (e.oldName||n[0])+' civil war ended: '+(e.outcome==='faction'?'rebel faction prevailed':e.outcome==='government'?'government retained power':'political accord');
   if(e.kind==='revolt-government')return (e.newName||n[0])+' replaced its government and adopted a new flag';
+  if(e.kind==='province-settlement')return n[0]+' gained '+(e.regions||[]).map(provinceLabel).join(', ')+' from '+n[1]+' in a partial settlement';
   if(e.kind==='transfer')return n[0]+' transferred '+(Number.isFinite(e.amount)?e.amount.toLocaleString():'—')+' fictional credits to '+n[1];
   if(e.kind==='alliance-name')return 'Alliance name: '+(e.before||'Default')+' → '+(e.after||'Default');
   return e.kind==='justify'?n[0]+' began a fictional justification against '+n[1]:e.kind==='cancel'?'Justification cancelled: '+n.join(' / '):e.kind==='ai-war'?n[0]+' completed AI justification and declared war on '+n[1]:e.kind==='money'?n[0]+' treasury '+(Number.isFinite(e.before)&&Number.isFinite(e.after)?e.before.toLocaleString()+' → '+e.after.toLocaleString()+' credits':'edited'):e.kind==='alliance'?n.join(' and ')+' joined an alliance':e.kind==='leave'?n[0]+' left an alliance':e.kind==='war'?n.join(' and ')+' entered a war':e.kind==='peace'?n.join(' and ')+' made peace':n[0]+' annexed '+n[1];
@@ -405,7 +410,7 @@ function inspectNation(key){
     (!battle?btn('nationWar','Declare war',true):btn('nationPeace','Make peace',true)+btn('nationObserve','Observe war'))+
     btn('nationRevolt',civil?'View civil war':'Revolts and flags')+btn('nationAlliance','Form / join alliance')+(group?btn('nationLeave','Leave alliance'):'')+
     btn('nationForces',battle?'Place spawners':'Standing forces · '+counts[1]+' units')+
-    btn('nationBookmark',bookmarked?'★ Remove bookmark':'☆ Bookmark nation')+btn('nationRelations','Diplomatic relations')+btn('nationHistory','Diplomatic timeline · '+diplomacyHistory(world,key).length)+btn('nationCenter','Center country')+btn('nationBack','Close'));
+    btn('nationBookmark',bookmarked?'★ Remove bookmark':'☆ Bookmark nation')+btn('nationRelations','Diplomatic relations')+btn('nationRegions','Settled regions · '+claimedProvinces(world,key).length)+btn('nationHistory','Diplomatic timeline · '+diplomacyHistory(world,key).length)+btn('nationCenter','Center country')+btn('nationBack','Close'));
   $('nationName').onclick=()=>nationNameMenu(key);
   $('nationColor').onclick=()=>nationColorMenu(key);
   $('nationTransfer').onclick=()=>transferMenu(key);
@@ -420,9 +425,17 @@ function inspectNation(key){
   $('nationBookmark').onclick=()=>{toggleBookmark(world,key);save();inspectNation(key)};
   $('nationBookmark').setAttribute('aria-pressed',String(bookmarked));
   $('nationRelations').onclick=()=>relationsMenu(key);
+  $('nationRegions').onclick=()=>settledRegionsMenu(key);
   $('nationHistory').onclick=()=>timelineMenu(key);
   $('nationCenter').onclick=()=>{close();frameKeys([key]);invalidate();save()};
   $('nationBack').onclick=close;
+}
+function settledRegionsMenu(key){
+  const list=claimedProvinces(world,key);
+  pop(name(key)+' · Settled regions','<p>These map regions were transferred by previous fictional peace settlements. The original country can remain independent.</p>'+
+    (list.map(id=>'<p class="report">'+escapeLabel(provinceLabel(id))+' · '+escapeLabel(atlas[provinceRows()[id][0]]?.name||provinceRows()[id][0])+'</p>').join('')||'<p>No acquired regions.</p>')+
+    btn('regionBack','Back to country',true));
+  $('regionBack').onclick=()=>inspectNation(key);
 }
 function startTarget(key,kind){
   picks=[key,null];next=1;diplomacyTarget={key,kind};close();hud();invalidate();save();

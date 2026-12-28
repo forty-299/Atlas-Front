@@ -1,7 +1,7 @@
 'use strict';
 // A world contains independent battlefields, each attached to its geographic coordinates.
 function freshWorld(){
-  return {time:0,owners:Object.fromEntries(powers.map(k=>[k,k])),wars:[],reports:[],serial:0,garrisons:{},alliances:[],allianceNames:{},diplomaticEvents:[],bookmarks:[],observerNotes:[],nationColors:{},nationNames:{},treasuries:{},revolts:freshRevolts(),ai:freshAI()};
+  return {time:0,owners:Object.fromEntries(powers.map(k=>[k,k])),wars:[],reports:[],serial:0,garrisons:{},provinceClaims:{},alliances:[],allianceNames:{},diplomaticEvents:[],bookmarks:[],observerNotes:[],nationColors:{},nationNames:{},treasuries:{},revolts:freshRevolts(),ai:freshAI()};
 }
 // The source country polygons remain immutable. Political identities are
 // sovereign owners, and all their territories form one contiguous or
@@ -23,6 +23,7 @@ function normalizeOwners(world){
   world.nationColors=normalizedNationColors(world);
   world.nationNames=normalizedNationNames(world);
   world.revolts=normalizedRevolts(world);
+  normalizeProvinceClaims(world);
 }
 // Political paint overrides belong to sovereign identities, not territories.
 // Only an explicit player action changes these colors; other map layers
@@ -211,6 +212,71 @@ function revoltTick(world){
  return !startRevolt(world,eligible[s.rng%eligible.length],'automatic').error;
 }
 const territoriesOf=(world,key)=>{const root=sovereign(world,key);return root?powers.filter(k=>sovereign(world,k)===root):[]};
+
+// Province-level political ownership is separate from the abstract match board.
+// Existing whole-country ownership remains the default for unclaimed regions.
+const provinceRows=()=>typeof provinceBoard==="undefined"?{}:provinceBoard;
+function provinceOwner(world,id){
+ const row=provinceRows()[id];if(!row)return null;
+ return sovereign(world,world.provinceClaims?.[id]||row[0]);
+}
+function normalizeProvinceClaims(world){
+ const next={},rows=provinceRows();
+ for(const [id,key] of Object.entries(world.provinceClaims||{})){
+  const row=rows[id],root=sovereign(world,key);
+  if(row&&root&&root!==sovereign(world,row[0]))next[id]=root;
+ }
+ world.provinceClaims=next;
+}
+function claimedProvinces(world,key=null){
+ const root=key?sovereign(world,key):null,rows=provinceRows();
+ return Object.keys(world.provinceClaims||{}).filter(id=>rows[id]&&(!root||provinceOwner(world,id)===root));
+}
+const provinceLabel=id=>provinceRows()[id]?.[1]||id;
+const provinceGeometry=new Map();
+function provinceContains(id,x,y){
+ const row=provinceRows()[id];if(!row)return false;
+ if(!provinceGeometry.has(id))provinceGeometry.set(id,row[2].map(arr=>({...bounds(arr),arr})));
+ return insideShapes(provinceGeometry.get(id),x,y);
+}
+function provinceClaimAt(world,country,x,y){
+ const rows=provinceRows();
+ for(const id in world.provinceClaims||{}){
+  if(rows[id]?.[0]===country&&provinceContains(id,x,y))return provinceOwner(world,id);
+ }
+ return null;
+}
+// Award abstract settlement points only after a completed local board match.
+// Neutral deterministic ordering, no military targets or geographic scoring.
+// Every newly transferred region shares a mapped edge with existing winner
+// territory or a region already transferred in this settlement.
+function connectedProvinceSettlement(world,winner,loser,fraction){
+ winner=sovereign(world,winner);loser=sovereign(world,loser);
+ const rows=provinceRows(),ids=Object.keys(rows).sort();
+ if(!winner||!loser||winner===loser||!Number.isFinite(fraction)||fraction<=0)return [];
+ const control=new Map(ids.map(id=>[id,provinceOwner(world,id)]));
+ const owned=ids.filter(id=>control.get(id)===winner);
+ const available=ids.filter(id=>control.get(id)===loser);
+ // A partial settlement must leave at least one region with the other country.
+ // One region for a positive partial result, then one per ten points of
+ // abstract map score. If the board lacks separate regions, leave it intact.
+ const budget=Math.min(available.length-1,Math.max(1,Math.floor(Math.min(1,fraction)*10+1e-9)));
+ if(budget<=0)return [];
+ const frontier=new Set();
+ const addNeighbors=id=>{for(const other of rows[id][3])if(control.get(other)===loser)frontier.add(other)};
+ owned.forEach(addNeighbors);
+ const awarded=[];
+ while(frontier.size&&awarded.length<budget){
+  const id=[...frontier].sort()[0];frontier.delete(id);
+  if(control.get(id)!==loser)continue;
+  control.set(id,winner);awarded.push(id);addNeighbors(id);
+ }
+ world.provinceClaims??={};
+ for(const id of awarded)world.provinceClaims[id]=winner;
+ normalizeProvinceClaims(world);
+ return awarded;
+}
+
 const warTerritories=s=>s.territories?s.territories.flat():s.codes;
 const warAt=(world,key)=>{const root=sovereign(world,key);return root?world.wars.find(b=>warTerritories(b).includes(key)||b.codes.some(k=>sovereign(world,k)===root)):undefined};
 // Fictional diplomatic blocs: each sovereign may belong to one alliance.
@@ -401,7 +467,7 @@ function diplomaticEvent(world,kind,codes,details={}){
   if(world.diplomaticEvents.length>96)world.diplomaticEvents.length=96;
 }
 // Read-only view: identities are the historical country codes, not today's owners.
-const diplomacyCategories={alliance:['alliance','leave','alliance-name'],economy:['money','transfer'],conflict:['justify','cancel','ai-war','war','peace','annexation'],revolt:['revolt-independence','revolt-government','civil-start','civil-end']};
+const diplomacyCategories={alliance:['alliance','leave','alliance-name'],economy:['money','transfer'],conflict:['justify','cancel','ai-war','war','peace','annexation','province-settlement'],revolt:['revolt-independence','revolt-government','civil-start','civil-end']};
 function diplomacyHistory(world,key=null,category='all'){
   const kinds=diplomacyCategories[category];
   return (world.diplomaticEvents||[]).filter(e=>
@@ -486,7 +552,15 @@ function insideShapes(shapes,x,y){
   }
   return false;
 }
-function insideTerritory(world,key,x,y){return insideShapes(territoryShapes(world,key),x,y)}
+function insideTerritory(world,key,x,y){
+  for(const id in world.provinceClaims||{}){
+    if(!provinceContains(id,x,y))continue;
+    const country=provinceRows()[id][0];
+    if(!peaceGeometry.has(country))peaceGeometry.set(country,atlas[country].shapes.map(arr=>({...bounds(arr),arr})));
+    if(insideShapes(peaceGeometry.get(country),x,y))return provinceOwner(world,id)===sovereign(world,key);
+  }
+  return insideShapes(territoryShapes(world,key),x,y);
+}
 function addStandingForce(world,key,type,x,y,manualSpawner=false){
   key=sovereign(world,key);
   if(!key||warAt(world,key))return 'Choose a country at peace';
@@ -876,9 +950,17 @@ function startConflict(world,a,b,density=.64){
 }
 function resolveConflict(world,s){
   if(!world.wars.includes(s))return;
-  const win=s.win;
+  const win=s.mapSettlement&&!s.mapSettlement.eligible?2:s.win;
   const result={id:s.id,codes:s.codes,owners:s.codes.map(k=>sovereign(world,k)),win,units:s.serial,time:world.time,duration:s.time};
   if(s.mapSettlement)result.mapSettlement={...s.mapSettlement};
+  // A local winner who has not earned a full-map result keeps neither the
+  // losing country's sovereign identity nor its treasury. Transfer map
+  // regions by connected settlement points instead.
+  if(result.mapSettlement&&!result.mapSettlement.eligible){
+    const local=result.mapSettlement.winner;
+    const acquired=connectedProvinceSettlement(world,result.owners[local],result.owners[1-local],result.mapSettlement.fraction);
+    result.provinceSettlement={winner:result.owners[local],loser:result.owners[1-local],regions:acquired};
+  }
   storeGarrisons(world,s,result.owners,win);
   if(win>=0&&win<2&&result.owners[0]!==result.owners[1]){
     const winner=result.owners[win],loser=result.owners[1-win];
@@ -887,7 +969,10 @@ function resolveConflict(world,s){
     for(const k of acquired)world.owners[k]=result.owners[win];
     normalizeOwners(world);normalizeAlliances(world);world.observerNotes=observerNotes(world);
   }
-  diplomaticEvent(world,win===2?'peace':'annexation',win===2?result.codes:[result.owners[win],result.codes[1-win]]);
+  if(result.provinceSettlement?.regions.length){
+    const p=result.provinceSettlement;
+    diplomaticEvent(world,'province-settlement',[p.winner,p.loser],{regions:p.regions.slice()});
+  }else diplomaticEvent(world,win===2?'peace':'annexation',win===2?result.codes:[result.owners[win],result.codes[1-win]]);
   if(world.ai){for(const k of result.owners)world.ai.cooldowns[k]=world.time+45;}
   world.wars.splice(world.wars.indexOf(s),1);world.reports.unshift(result);
   if(world.reports.length>48)world.reports.pop();

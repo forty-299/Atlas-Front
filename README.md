@@ -1,8 +1,8 @@
 # Atlas Front · World Command
 
-**Forty Studios — v28: Local Graphics Calibration**
+**Forty Studios — v29: Connected Province Settlements**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v28 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v28.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v29 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v29.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
 
@@ -13,6 +13,12 @@ Open Settings in World Command or Skirmish, or Game menu in Campaign.
 Leave the graphics profile and Render scale on Auto to start from the local calibration result. During play, two slow seconds lower the render scale one step. Six healthy seconds restore a step up to the calibrated limit. The lowest automatic scale is 60% before the pixel cap.
 
 Low lag caps the scale at 72% and 1.1 million pixels. Balanced caps it at 86% and 2.1 million pixels. Full uses the graphics profile’s resolution. These choices are saved locally. A manual graphics profile disables automatic scaling. Fixed scale choices still apply. Simulation rules and the number of simulated objects stay the same.
+
+## New in v29
+
+- A partial local match win can award one or more named, connected administrative regions on the political map. The result awards one region for a positive partial result, with additional regions for each ten points of abstract map control (up to nine additional regions); every award shares a mapped edge with the winner's territory or the preceding connected region. No disconnected islands are awarded, and the losing nation retains its political identity and treasury. No transfer occurs without a positive score and mapped connection. A full annexation needs essentially full board control and the existing board-size safeguard.
+- The new province ownership map is persistent in saves and checkpoints. Tap an acquired region to select its controlling nation and open Politics → Settled regions to view the names. The original political map, independent nations, classic abstract match rules, manual peace, and graphics calibration remain intact.
+- Administrative boundaries and names are simplified public-domain Natural Earth 1:10m admin-1 map data. This is an abstract sandbox settlement mechanic; current terrain, troop movement and the game match grid are not real-world strategic models. Only areas covered by the map data can be transferred.
 
 ## New in v28
 

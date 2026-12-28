@@ -145,7 +145,7 @@ function regionAt(x,y,strict=false){
       if(!target||r.area<target.area)target=r;
     }
   }
-  base.restore();if(target)return target.key;
+  base.restore();if(target)return provinceClaimAt(world,target.key,a,b)||target.key;
   if(strict)return null;
   let closest=Infinity,near;
   for(const k of powers){
@@ -232,6 +232,7 @@ function drawAllianceBadges(g,k){
  }
  return drawn;
 }
+const settlementPaths=new Map();
 function drawMap(){
   provinceFrame++;
   dirty=false;const g=base,k=view.k;
@@ -297,6 +298,22 @@ function drawMap(){
       }
       g.stroke(set.visibleProvinces);g.restore();
     }
+  }
+  // Paint settled map provinces only, clipped to the original game land.
+  // Cache paths lazily so unclaimed regions add no work to normal redraws.
+  for(const id of claimedProvinces(world)){
+    const row=provinceRows()[id],root=provinceOwner(world,id),parent=land.get(row[0]);
+    if(!root||!parent)continue;
+    let zone=settlementPaths.get(id);
+    if(!zone){
+      const shape=new Path2D();for(const ring of row[2])shape.addPath(shapePath(ring));
+      zone={shape,bounds:bounds(row[2].flat())};settlementPaths.set(id,zone);
+    }
+    const b=zone.bounds;if(b.a>x1||b.c<x0||b.b>y1||b.d<y0)continue;
+    g.save();g.clip(parent);g.fillStyle=displayFill(root);g.fill(zone.shape);
+    g.strokeStyle='#23374ad9';g.lineWidth=clamp(k*.12,.7,1.35)/k;g.stroke(zone.shape);
+    if(picks.includes(root)){g.strokeStyle=ink[picks.indexOf(root)];g.lineWidth=2.2/k;g.stroke(zone.shape);}
+    g.restore();
   }
   lakesInView(x0,y0,x1,y1,k);paintLakes(g,k);
   refreshSharedBorders(x0,y0,x1,y1);paintSharedBorders(g,k);
