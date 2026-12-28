@@ -3,7 +3,7 @@ const $=k=>document.getElementById(k),WORLD_SAVE='forty.world.sandbox.1',speeds=
 let world=freshWorld(),picks=[null,null],next=0,focus=0,team=0,tool=7,speed=1,playing=true,modal=false,saveOK=true;
 let intervening=false,peaceTool=null,diplomacyTarget=null;
 let lastSave=0,lastUI=0,lastTick=performance.now(),lag=0,toastId,drawNext=true,needSave=false;
-let settings={labels:true,cities:true,provinces:true,grid:true,follow:true,allianceView:false,allianceLabels:false,treasuryView:false,density:.64,rate:1,sound:true};
+let settings={labels:true,cities:true,provinces:true,grid:true,follow:true,allianceView:false,allianceLabels:false,treasuryView:false,civicView:false,density:.64,rate:1,sound:true};
 const worldNames=[...names,'Bomber'];
 const current=()=>world.wars.find(s=>s.id===focus);
 const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
@@ -23,21 +23,31 @@ function save(){
 function load(){
   try{
     let data=JSON.parse(localStorage.getItem(WORLD_SAVE));if(!data)return false;
-    world=unpackWorld(data.world);playing=false;settings={...settings,...data.settings};if(settings.treasuryView)settings.allianceView=false;delete settings.quickStart;speed=data.speed;focus=data.focus;team=data.team;tool=data.tool;
+    world=unpackWorld(data.world);playing=false;settings={...settings,...data.settings};if(settings.civicView===true){settings.treasuryView=false;settings.allianceView=false}else{settings.civicView=false;if(settings.treasuryView)settings.allianceView=false;}delete settings.quickStart;speed=data.speed;focus=data.focus;team=data.team;tool=data.tool;
     next=data.next;picks=(data.picks||[null,null]).map(k=>k?owner(k):null);picks[1]=null;
     if(data.global)return false;
     view=data.view;return true;
   }catch{world=freshWorld();focus=0;picks=[null,null];return false}
 }
-let treasurySignature='';
-function mapColorMode(){return settings.treasuryView?'treasury':settings.allianceView?'alliance':'political';}
+let treasurySignature='',legendMode='';
+function mapColorMode(){return settings.civicView?'civic':settings.treasuryView?'treasury':settings.allianceView?'alliance':'political';}
 function setMapColorMode(mode){
- settings.treasuryView=mode==='treasury';settings.allianceView=mode==='alliance';
+ settings.treasuryView=mode==='treasury';settings.allianceView=mode==='alliance';settings.civicView=mode==='civic';
  treasurySignature='';invalidate();
 }
+function refreshMapLegend(){
+ const mode=mapColorMode(),visible=mode==='treasury'||mode==='civic';
+ $('treasuryLegend').hidden=!visible;
+ if(!visible||mode===legendMode)return;
+ legendMode=mode;
+ const civic=mode==='civic',bands=civic?civicBands:treasuryBands;
+ $('mapLegendTitle').textContent=civic?'Development · completed upgrades / 15':'Treasury · fictional credits';
+ $('treasuryLegend').setAttribute('aria-label',civic?'Fictional civic development legend':'Fictional treasury map legend');
+ $('treasuryLegendBands').replaceChildren(...bands.map(b=>{const row=document.createElement('span'),swatch=document.createElement('i');swatch.style.background=b.color;row.append(swatch,document.createTextNode(b.label));return row;}));
+}
 function refreshTreasuryMap(){
- if(!settings.treasuryView)return;
- const signature=treasuryMapSignature(world);
+ if(!settings.treasuryView&&!settings.civicView)return;
+ const signature=settings.civicView?civicMapSignature(world):treasuryMapSignature(world);
  if(signature!==treasurySignature){treasurySignature=signature;invalidate();}
 }
 let audioCtx;
@@ -85,8 +95,8 @@ function hud(){
   if(W&&hadDesk!==!!s){refreshArea();boundView()}
 
   $('play').innerHTML=icon(playing?'pause':'play');$('play').setAttribute('aria-label',playing?'Pause world':'Play world');
-  $('mapModeLabel').textContent=s?'CONFLICT VIEW':settings.treasuryView?'TREASURY MAP':settings.allianceView?'ALLIANCE MAP':'POLITICAL MAP';
-  $('play').disabled=false;$('alliances').classList.toggle('allianceActive',settings.allianceView);$('treasuryLegend').hidden=!settings.treasuryView;
+  $('mapModeLabel').textContent=s?'CONFLICT VIEW':settings.civicView?'DEVELOPMENT MAP':settings.treasuryView?'TREASURY MAP':settings.allianceView?'ALLIANCE MAP':'POLITICAL MAP';
+  $('play').disabled=false;$('alliances').classList.toggle('allianceActive',settings.allianceView);refreshMapLegend();
   if(s){
     $('types').hidden=false;$('intervene').textContent=intervening?'Stop intervening':'Intervene';$('intervene').setAttribute('aria-pressed',intervening);
     for(let i=0;i<2;i++){
@@ -395,7 +405,7 @@ function civicMenu(key){
 }
 function civicDashboardMenu(){
  const active=civicDashboard(world,'','active'),all=civicDashboard(world);
- pop('World development','<p>'+all.reduce((n,r)=>n+r.completed,0)+' civilian upgrades completed · '+active.reduce((n,r)=>n+r.active,0)+' under construction in '+active.length+' nations</p><input id="civicQuery" type="search" placeholder="Find a nation" aria-label="Find a nation"><div class="ledgerFilters"><label>Show<select id="civicFilter"><option value="all">All nations</option><option value="active">Under construction</option><option value="completed">Completed upgrades</option><option value="untouched">No projects yet</option></select></label><label>Sort<select id="civicSort"><option value="active">Most active</option><option value="completed">Most developed</option><option value="name">Name A–Z</option></select></label></div><small id="civicCount"></small><div id="civicList"></div>'+btn('civicDashboardBack','Back to menu',true));
+ pop('World development','<p>'+all.reduce((n,r)=>n+r.completed,0)+' civilian upgrades completed · '+active.reduce((n,r)=>n+r.active,0)+' under construction in '+active.length+' nations</p>'+btn('showCivicMap',settings.civicView?'Return to political map':'Show development map',true)+'<input id="civicQuery" type="search" placeholder="Find a nation" aria-label="Find a nation"><div class="ledgerFilters"><label>Show<select id="civicFilter"><option value="all">All nations</option><option value="active">Under construction</option><option value="completed">Completed upgrades</option><option value="untouched">No projects yet</option></select></label><label>Sort<select id="civicSort"><option value="active">Most active</option><option value="completed">Most developed</option><option value="name">Name A–Z</option></select></label></div><small id="civicCount"></small><div id="civicList"></div>'+btn('civicDashboardBack','Back to menu',true));
  function refresh(){
   const rows=civicDashboard(world,$('civicQuery').value,$('civicFilter').value,$('civicSort').value);
   $('civicCount').textContent=rows.length+' of '+all.length+' nations';
@@ -411,6 +421,7 @@ function civicDashboardMenu(){
  }
  $('civicQuery').oninput=refresh;$('civicFilter').onchange=refresh;$('civicSort').onchange=refresh;
  $('civicList').onclick=e=>{const row=e.target.closest('[data-civic-key]');if(row)civicMenu(row.dataset.civicKey);};
+ $('showCivicMap').onclick=()=>{setMapColorMode(settings.civicView?'political':'civic');focus=0;intervening=false;close();fullView();invalidate();save()};
  $('civicDashboardBack').onclick=menu;refresh();
 }
 
@@ -766,7 +777,7 @@ function applyCheckpoint(i){
   close();overview();notify('Checkpoint '+i+' restored · world paused');
 }
 function guide(){
-  pop('How to play','<p><strong>You are the observer.</strong> No nation belongs to you. Tap a country to inspect politics, edit its fictional treasury or choose a diplomatic action. Declare war selects that country as the attacker; choose a target and confirm. Winning a local match only changes whole-country ownership if enough of the opposing original map color is controlled. Larger map-size disparities use a higher threshold. AI nations develop and justify fictional conflicts against neighbors before declaring; you can disable AI politics in World history. Your declarations are instant after choosing a target. Selection alone never starts a war. Money is editable sandbox currency; placement remains free. Use Spawn at any time to select a piece type and tap a country on the map; ownership is automatic. In peace, you can also move or patrol its standing game pieces.</p><p><strong>Alliances.</strong> Allied nations remain separate; you can view alliance blocs on the map and see all members, combined fictional credits and territories in the alliance dashboard. Search by alliance or member, sort by size or balance, and tap any member to inspect its politics. Rename any bloc using its Rename alliance button; its name follows the bloc as members join or leave. Countries can leave at any time. An ally does not automatically join a conflict.</p><p><strong>Observe or intervene.</strong> Wars run independently. Use Wars and history to watch any active war, or make peace. Tool buttons let you optionally intervene on either side. Set Stop intervening to return to observation. Each country currently fights on one front at a time. Water crossings use abstract transfer slots: ships and aircraft allow more simultaneous transfers, while other game pieces must wait for smaller groups to finish.</p><p>Conquered land joins one sovereign. Surviving troops and forts retain their locations between wars. Peace ends a war without annexing land. Menu → Revolts and flags allows fictional government changes or independence of occupied territories with generated flags; automatic events can be switched off. All diplomatic changes are saved locally. Menu → World checkpoints stores three optional independent copies before experiments. Open the Nation ledger from the game menu to browse fictional balances and alliances. Bookmark nations in their Politics panels, then find them quickly in Menu → Bookmarks. Bookmarks save with the world and checkpoints; annexed nations are removed. Menu → Observer journal records up to 30 personal notes with world timestamps, also saved in checkpoints. Search notes, sort oldest or newest first, export matching notes as CSV in the displayed order, or export all notes as plain text. The ledger’s Show treasury map button colors nations by fixed fictional credit ranges. Return to political colors or change the color map in Map layers. Open the diplomacy timeline from World history, or select a country to see its own events. Filter alliances, treasury changes or conflict and peace.</p><p><strong>Civic development.</strong> Fund libraries, public parks and community clinics from a nation’s fictional treasury. Each track has five levels. Build time follows the simulation clock. Cancel returns only the unspent portion. View all nations in Menu → World development; civic investment is tied to the sovereign identity and disappears if it ceases to exist. It never changes combat or unit behavior.</p><p><strong>Settlement treaties.</strong> In Politics → Settled regions, select a region to review its ownership, center it on the map, or sign a peaceful return treaty while both sides are at peace. Current borders follow rendered sovereign ownership; former borders are just map detail.</p><p>Pinch or scroll to zoom. Drag to pan. Space pauses the world.</p><small>Forty Studios · fictional political sandbox. Illustrative borders from Natural Earth via QGIS.</small>'+btn('gotIt','Back to map',true));
+  pop('How to play','<p><strong>You are the observer.</strong> No nation belongs to you. Tap a country to inspect politics, edit its fictional treasury or choose a diplomatic action. Declare war selects that country as the attacker; choose a target and confirm. Winning a local match only changes whole-country ownership if enough of the opposing original map color is controlled. Larger map-size disparities use a higher threshold. AI nations develop and justify fictional conflicts against neighbors before declaring; you can disable AI politics in World history. Your declarations are instant after choosing a target. Selection alone never starts a war. Money is editable sandbox currency; placement remains free. Use Spawn at any time to select a piece type and tap a country on the map; ownership is automatic. In peace, you can also move or patrol its standing game pieces.</p><p><strong>Alliances.</strong> Allied nations remain separate; you can view alliance blocs on the map and see all members, combined fictional credits and territories in the alliance dashboard. Search by alliance or member, sort by size or balance, and tap any member to inspect its politics. Rename any bloc using its Rename alliance button; its name follows the bloc as members join or leave. Countries can leave at any time. An ally does not automatically join a conflict.</p><p><strong>Observe or intervene.</strong> Wars run independently. Use Wars and history to watch any active war, or make peace. Tool buttons let you optionally intervene on either side. Set Stop intervening to return to observation. Each country currently fights on one front at a time. Water crossings use abstract transfer slots: ships and aircraft allow more simultaneous transfers, while other game pieces must wait for smaller groups to finish.</p><p>Conquered land joins one sovereign. Surviving troops and forts retain their locations between wars. Peace ends a war without annexing land. Menu → Revolts and flags allows fictional government changes or independence of occupied territories with generated flags; automatic events can be switched off. All diplomatic changes are saved locally. Menu → World checkpoints stores three optional independent copies before experiments. Open the Nation ledger from the game menu to browse fictional balances and alliances. Bookmark nations in their Politics panels, then find them quickly in Menu → Bookmarks. Bookmarks save with the world and checkpoints; annexed nations are removed. Menu → Observer journal records up to 30 personal notes with world timestamps, also saved in checkpoints. Search notes, sort oldest or newest first, export matching notes as CSV in the displayed order, or export all notes as plain text. The ledger’s Show treasury map button colors nations by fixed fictional credit ranges. Return to political colors or change the color map in Map layers. Open the diplomacy timeline from World history, or select a country to see its own events. Filter alliances, treasury changes or conflict and peace.</p><p><strong>Civic development.</strong> Fund libraries, public parks and community clinics from a nation’s fictional treasury. Each track has five levels. Build time follows the simulation clock. Cancel returns only the unspent portion. View all nations in Menu → World development, then use Show development map to color sovereigns by completed public-service levels. The same view is available in Map layers. Civic investment is tied to the sovereign identity and disappears if it ceases to exist. It never changes combat or unit behavior.</p><p><strong>Settlement treaties.</strong> In Politics → Settled regions, select a region to review its ownership, center it on the map, or sign a peaceful return treaty while both sides are at peace. Current borders follow rendered sovereign ownership; former borders are just map detail.</p><p>Pinch or scroll to zoom. Drag to pan. Space pauses the world.</p><small>Forty Studios · fictional political sandbox. Illustrative borders from Natural Earth via QGIS.</small>'+btn('gotIt','Back to map',true));
   $('gotIt').onclick=close;
 }
 function options(layers=false){
@@ -781,7 +792,7 @@ function options(layers=false){
     return '<label>'+title+'<select id="setting-'+key+'">'+choices.map(([v,t])=>'<option value="'+v+'" '+(current===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>';
   };
   pop(layers?'Map layers':'Settings',list.map(([id,t])=>'<label class="check"><input id="'+id+'" type="checkbox" '+(settings[id]?'checked':'')+'>'+t+'</label>').join('')+
-    (layers?'<label>Map colors<select id="mapColors">'+[['political','Political colors'],['alliance','Alliance blocs'],['treasury','Fictional treasury']].map(([v,t])=>'<option value="'+v+'" '+(mapColorMode()===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>':'<label class="check"><input id="autoPolitics" type="checkbox" '+(world.ai.enabled?'checked':'')+'>Independent AI nations</label>'+select('density','Starting bases for new countries',[[.35,'Sparse'],[.64,'Standard'],[1,'Dense']])+select('rate','Troop production',[[.5,'0.5×'],[1,'1×'],[1.5,'1.5×'],[2,'2×']]))+(!layers?FortyAtlasGraphics.controls():'')+btn('apply','Apply',true));
+    (layers?'<label>Map colors<select id="mapColors">'+[['political','Political colors'],['alliance','Alliance blocs'],['treasury','Fictional treasury'],['civic','Civic development']].map(([v,t])=>'<option value="'+v+'" '+(mapColorMode()===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>':'<label class="check"><input id="autoPolitics" type="checkbox" '+(world.ai.enabled?'checked':'')+'>Independent AI nations</label>'+select('density','Starting bases for new countries',[[.35,'Sparse'],[.64,'Standard'],[1,'Dense']])+select('rate','Troop production',[[.5,'0.5×'],[1,'1×'],[1.5,'1.5×'],[2,'2×']]))+(!layers?FortyAtlasGraphics.controls():'')+btn('apply','Apply',true));
   $('apply').onclick=()=>{
     list.forEach(([id])=>settings[id]=$(id).checked);
     if(layers)setMapColorMode($('mapColors').value);
@@ -818,7 +829,7 @@ $('army0').onclick=()=>{team=0;hud()};$('army1').onclick=()=>{team=1;hud()};
 $('plus').onclick=()=>zoom(1.6);$('minus').onclick=()=>zoom(1/1.6);
 $('play').onclick=toggle;
 $('alliances').onclick=allianceMenu;
-$('treasuryLegendBands').replaceChildren(...treasuryBands.map(b=>{const row=document.createElement('span'),swatch=document.createElement('i');swatch.style.background=b.color;row.append(swatch,document.createTextNode(b.label));return row;}));
+refreshMapLegend();
 $('treasuryLegendClose').onclick=()=>{setMapColorMode('political');hud();save();};
 $('peaceNow').onclick=()=>peaceDialog(current());$('intervene').onclick=()=>{intervening=!intervening;hud();refreshArea();invalidate()};
 $('faster').onclick=$('rate').onclick=()=>changeSpeed(1);$('slower').onclick=()=>changeSpeed(-1);

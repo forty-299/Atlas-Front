@@ -592,6 +592,24 @@ function tickCivic(world){
  }
  return changed;
 }
+// Fixed bands for fictional public-service levels, never real country data.
+const civicBands=Object.freeze([
+ {min:0,label:'0',color:'#48596e'},
+ {min:1,label:'1–4',color:'#437b96'},
+ {min:5,label:'5–9',color:'#39acaa'},
+ {min:10,label:'10–14',color:'#90c78b'},
+ {min:15,label:'15 · complete',color:'#f1c86e'}
+]);
+function civicCompleted(world,key){
+ const root=sovereign(world,key);if(!root)return 0;
+ const levels=world.civic?.[root]?.levels;let n=0;
+ for(const type of Object.keys(CIVIC_TYPES)){const v=levels?.[type];if(Number.isInteger(v)&&v>=0&&v<=MAX_CIVIC_LEVEL)n+=v;}
+ return n;
+}
+function civicBand(value){for(let i=civicBands.length-1;i>=0;i--)if(value>=civicBands[i].min)return i;return 0;}
+function civicMapSignature(world){
+ return powers.filter(k=>sovereign(world,k)===k).map(k=>k+civicBand(civicCompleted(world,k))).join('|');
+}
 function civicDashboard(world,query='',status='all',sort='active'){
  const rows=nationLedger(world).map(r=>({...r,...civicStats(world,r.key)}));
  const q=query.trim().toLowerCase();

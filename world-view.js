@@ -194,6 +194,7 @@ function allianceColor(group){
   return alliancePalette[world.alliances.indexOf(group)%alliancePalette.length]||'#4ec4ac';
 }
 function displayFill(key){
+  if(settings.civicView)return civicBands[civicBand(civicCompleted(world,key))].color;
   if(settings.treasuryView){const root=sovereign(world,key);return root?treasuryBands[treasuryBand(treasury(world,root))].color:'#536577';}
   if(!settings.allianceView)return countryFill(key);
   const group=allianceOf(world,key);return group?allianceColor(group):'#536577';
@@ -362,7 +363,7 @@ function drawMap(){
     g.fillStyle=displayFill(root);g.fill(path);
     if(picks.includes(root))selection.set(root,path);
   }
-  if(!settings.allianceView&&!settings.treasuryView)for(const [key,path] of land){
+  if(!settings.allianceView&&!settings.treasuryView&&!settings.civicView)for(const [key,path] of land){
     const c=civilFor(world,key);if(!c)continue;
     const shape=paths[key]?.group[0];if(!shape)continue;
     const split=shape.c-(shape.c-shape.a)*c.support;
@@ -489,7 +490,7 @@ function drawBattle(s){
   const p=view.k/s.k,w=s.W*p,h=s.H*p,[x,y]=toPixel(s.x,s.y);
   if(x>W||y>H||x+w<0||y+h<0)return;
   const strategic=isStrategic(s);
-  if(!strategic&&s.ticks>0&&!settings.allianceView&&!settings.treasuryView){
+  if(!strategic&&s.ticks>0&&!settings.allianceView&&!settings.treasuryView&&!settings.civicView){
     if(s.pathVersion!==s.version){s.pathVersion=s.version;s.frontLine=contours(s)}
     gc.save();placeWorld(gc);
     if(!s.clip){
