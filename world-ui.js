@@ -221,23 +221,36 @@ function cityDirectory(){
  for(const [code,name,x,y] of mapPlaces)if(name&&Number.isFinite(x)&&Number.isFinite(y))rows.push({code,country:atlas[code].name,name,x,y,capital:false});
  return rows.sort((a,b)=>a.name.localeCompare(b.name)||a.country.localeCompare(b.country));
 }
-function citySearch(rows,query='',capitals=false){
- const normalize=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
- const words=normalize(query).split(/\s+/).filter(Boolean);
- return rows.filter(r=>(!capitals||r.capital)&&words.every(w=>normalize(r.name+' '+r.country+' '+r.code).includes(w)));
+function cityNormalize(v){return String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
+function citySearchIndex(rows){return rows.map(r=>cityNormalize(r.name+' '+r.country+' '+r.code));}
+function citySearch(rows,query='',capitals=false,index=null){
+ const words=cityNormalize(query).split(/\s+/).filter(Boolean);
+ if(!words.length)return capitals?rows.filter(r=>r.capital):rows.slice();
+ const keys=index?.length===rows.length?index:citySearchIndex(rows);
+ return rows.filter((r,i)=>(!capitals||r.capital)&&words.every(w=>keys[i].includes(w)));
+}
+function cityPage(matches,page=0){
+ const size=80,pages=Math.max(1,Math.ceil(matches.length/size));
+ const current=Math.max(0,Math.min(pages-1,Number.isInteger(page)?page:0));
+ const start=current*size,rows=matches.slice(start,start+size);
+ return {rows,current,pages,first:rows.length?start+1:0,last:start+rows.length,total:matches.length};
 }
 function cityMenu(){
- const cities=cityDirectory();
- pop('Find a city','<p>Explore mapped capitals and other towns. Select a place to center the map; no political or world changes.</p><input id="cityQuery" type="search" aria-label="Search cities" placeholder="City or country" autocomplete="off"><label class="bookmarkFilter"><input id="capitalOnly" type="checkbox"> Capitals only</label><small id="cityCount" role="status"></small><div id="searchList" aria-label="City results"></div>'+btn('cityBack','Find a country')+btn('cityMenuBack','Back to menu'));
- let shown=[];
- function refresh(){
-  const matches=citySearch(cities,$('cityQuery').value,$('capitalOnly').checked);shown=matches.slice(0,80);
-  $('cityCount').textContent=matches.length+(matches.length===1?' place':' places')+(matches.length>shown.length?' · showing first '+shown.length+'; narrow your search':'');
+ const cities=cityDirectory(),cityIndex=citySearchIndex(cities);
+ pop('Find a city','<p>Explore mapped capitals and other towns. Select a place to center the map; no political or world changes.</p><input id="cityQuery" type="search" aria-label="Search cities" placeholder="City or country" autocomplete="off"><label class="bookmarkFilter"><input id="capitalOnly" type="checkbox"> Capitals only</label><small id="cityCount" role="status"></small><div style="display:flex;gap:8px"><button type="button" id="cityPrev" style="flex:1">Previous page</button><button type="button" id="cityNext" style="flex:1">Next page</button></div><div id="searchList" aria-label="City results"></div>'+btn('cityBack','Find a country')+btn('cityMenuBack','Back to menu'));
+ let shown=[],matches=[],page=0;
+ function renderPage(){
+  const p=cityPage(matches,page);page=p.current;shown=p.rows;
+  $('cityCount').textContent=p.total?(p.first+'–'+p.last+' of '+p.total+' '+(p.total===1?'place':'places')+' · page '+(page+1)+' / '+p.pages):'0 places';
+  $('cityPrev').disabled=page===0;$('cityNext').disabled=page+1>=p.pages;
   const buttons=shown.map((r,i)=>{const b=document.createElement('button');b.type='button';b.dataset.city=String(i);const label=document.createElement('strong');label.textContent=r.name;const sub=document.createElement('small');sub.textContent=r.country+(r.capital?' · Capital':'');b.append(label,sub);return b;});
   if(!buttons.length){const p=document.createElement('p');p.textContent='No matching city on this map.';buttons.push(p);}
   $('searchList').replaceChildren(...buttons);$('searchList').scrollTop=0;
  }
+ function refresh(){matches=citySearch(cities,$('cityQuery').value,$('capitalOnly').checked,cityIndex);page=0;renderPage();}
  $('cityQuery').oninput=refresh;$('capitalOnly').onchange=refresh;
+ $('cityPrev').onclick=()=>{if(page>0){page--;renderPage();}};
+ $('cityNext').onclick=()=>{if(page+1<Math.ceil(matches.length/80)){page++;renderPage();}};
  $('searchList').onclick=e=>{const b=e.target.closest('[data-city]');if(!b)return;const r=shown[Number(b.dataset.city)];if(!r)return;
   focus=0;intervening=false;clearChoice();close();refreshArea();view={x:r.x,y:r.y,k:Math.max(fitZoom,220)};boundView();invalidate();save();notify('Centered on '+r.name+' · '+r.country);
  };
