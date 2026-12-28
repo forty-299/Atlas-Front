@@ -409,9 +409,45 @@ function civicMenu(key){
  $('civicBack').onclick=()=>inspectNation(key);$('civicWorld').onclick=civicDashboardMenu;
  $('civicContinue').onclick=()=>{close();if(!playing)toggle();};
 }
+// Compare two sovereigns using only fictional civic and treasury state.
+function civicCompareData(w,a,b){
+ const keys=[sovereign(w,a),sovereign(w,b)];
+ if(keys.some(k=>!k||!powers.includes(k))||keys[0]===keys[1])return null;
+ return keys.map(key=>({key,name:displayNationName(w,key),credits:treasury(w,key),...civicStats(w,key)}));
+}
+function civicComparisonMenu(){
+ const rows=civicDashboard(world,'','all','name');
+ const options='<option value="">Choose country…</option>'+rows.map(r=>'<option value="'+escapeLabel(r.key)+'">'+escapeLabel(r.name)+'</option>').join('');
+ pop('Compare civic development','<p>Compare fictional civic progress in two countries. The world pauses while this panel is open.</p>'+
+ '<div class="ledgerFilters"><label>First country<select id="civicCompareA">'+options+'</select></label><label>Second country<select id="civicCompareB">'+options+'</select></label></div>'+
+ '<p id="civicCompareStatus" role="status">Choose two distinct countries.</p><div id="civicCompareRows"></div>'+
+ btn('civicCompareOpenA','Open first country')+btn('civicCompareOpenB','Open second country')+btn('civicCompareBack','World development',true));
+ $('civicCompareA').value=rows[0]?.key||'';$('civicCompareB').value=rows[1]?.key||'';
+ function refresh(){
+  const data=civicCompareData(world,$('civicCompareA').value,$('civicCompareB').value);
+  $('civicCompareOpenA').disabled=$('civicCompareOpenB').disabled=!data;
+  $('civicCompareStatus').textContent=data?'Current simulated project levels and remaining treasury.':'Choose two distinct countries.';
+  if(!data){$('civicCompareRows').replaceChildren();return}
+  const cards=data.map(r=>{
+   const node=document.createElement('section');node.className='civicCard';node.style.minWidth='0';
+   const title=document.createElement('strong');title.textContent=r.name;node.append(title);
+   const summary=document.createElement('small');summary.textContent=r.completed+' / 15 upgrades · '+r.active+' building';node.append(summary);
+   for(const [type,def] of Object.entries(CIVIC_TYPES)){
+    const label=document.createElement('small');label.textContent=def.label+' '+r.levels[type]+' / '+MAX_CIVIC_LEVEL+(r.projects[type]?' · building':'');
+    const bar=document.createElement('progress');bar.max=MAX_CIVIC_LEVEL;bar.value=r.levels[type];bar.setAttribute('aria-label',r.name+' '+def.label+' level');node.append(label,bar);
+   }
+   const credits=document.createElement('small');credits.textContent=r.credits.toLocaleString()+' fictional credits';node.append(credits);return node;
+  });
+  $('civicCompareRows').className='civicCards';$('civicCompareRows').replaceChildren(...cards);
+ }
+ $('civicCompareA').onchange=$('civicCompareB').onchange=refresh;
+ $('civicCompareOpenA').onclick=()=>{if(!$('civicCompareOpenA').disabled)civicMenu($('civicCompareA').value)};
+ $('civicCompareOpenB').onclick=()=>{if(!$('civicCompareOpenB').disabled)civicMenu($('civicCompareB').value)};
+ $('civicCompareBack').onclick=civicDashboardMenu;refresh();
+}
 function civicDashboardMenu(){
  const active=civicDashboard(world,'','active'),all=civicDashboard(world);
- pop('World development','<p>'+all.reduce((n,r)=>n+r.completed,0)+' civilian upgrades completed · '+active.reduce((n,r)=>n+r.active,0)+' under construction in '+active.length+' nations</p>'+btn('showCivicMap',settings.civicView?'Return to political map':'Show development map',true)+'<input id="civicQuery" type="search" placeholder="Find a nation" aria-label="Find a nation"><div class="ledgerFilters"><label>Show<select id="civicFilter"><option value="all">All nations</option><option value="active">Under construction</option><option value="completed">Completed upgrades</option><option value="untouched">No projects yet</option></select></label><label>Sort<select id="civicSort"><option value="active">Most active</option><option value="completed">Most developed</option><option value="name">Name A–Z</option></select></label></div><small id="civicCount"></small><div id="civicList"></div>'+btn('civicDashboardBack','Back to menu',true));
+ pop('World development','<p>'+all.reduce((n,r)=>n+r.completed,0)+' civilian upgrades completed · '+active.reduce((n,r)=>n+r.active,0)+' under construction in '+active.length+' nations</p>'+btn('showCivicMap',settings.civicView?'Return to political map':'Show development map',true)+btn('compareCivic','Compare two countries')+'<input id="civicQuery" type="search" placeholder="Find a nation" aria-label="Find a nation"><div class="ledgerFilters"><label>Show<select id="civicFilter"><option value="all">All nations</option><option value="active">Under construction</option><option value="completed">Completed upgrades</option><option value="untouched">No projects yet</option></select></label><label>Sort<select id="civicSort"><option value="active">Most active</option><option value="completed">Most developed</option><option value="name">Name A–Z</option></select></label></div><small id="civicCount"></small><div id="civicList"></div>'+btn('civicDashboardBack','Back to menu',true));
  function refresh(){
   const rows=civicDashboard(world,$('civicQuery').value,$('civicFilter').value,$('civicSort').value);
   $('civicCount').textContent=rows.length+' of '+all.length+' nations';
@@ -428,6 +464,7 @@ function civicDashboardMenu(){
  $('civicQuery').oninput=refresh;$('civicFilter').onchange=refresh;$('civicSort').onchange=refresh;
  $('civicList').onclick=e=>{const row=e.target.closest('[data-civic-key]');if(row)civicMenu(row.dataset.civicKey);};
  $('showCivicMap').onclick=()=>{setMapColorMode(settings.civicView?'political':'civic');focus=0;intervening=false;close();fullView();invalidate();save()};
+ $('compareCivic').onclick=civicComparisonMenu;
  $('civicDashboardBack').onclick=menu;refresh();
 }
 

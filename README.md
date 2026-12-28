@@ -1,8 +1,8 @@
 # Atlas Front · World Command
 
-**Forty Studios — v38: Civic Map Readings**
+**Forty Studios — v39: Civic Comparison**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v38 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v38.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v39 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v39.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
 
@@ -13,6 +13,10 @@ Open Settings in World Command or Skirmish, or Game menu in Campaign.
 Leave the graphics profile and Render scale on Auto to start from the local calibration result. During play, two slow seconds lower the render scale one step. Six healthy seconds restore a step up to the calibrated limit. The lowest automatic scale is 60% before the pixel cap.
 
 Low lag caps the scale at 72% and 1.1 million pixels. Balanced caps it at 86% and 2.1 million pixels. Full uses the graphics profile’s resolution. These choices are saved locally. A manual graphics profile disables automatic scaling. Fixed scale choices still apply. Simulation rules and the number of simulated objects stay the same.
+
+## New in v39
+
+- Game menu → World development → Compare two countries. Choose any two sovereign countries to see their fictional completed library, park and clinic levels, projects under construction, and remaining credits. The panel pauses world time and opens either country's existing civic development menu. This is a read-only comparison of the sandbox state, not a real-world ranking.
 
 ## New in v38
 
