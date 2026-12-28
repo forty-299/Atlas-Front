@@ -13,11 +13,16 @@ function scaleFor(profile,width,height,dpr=1,legacyPixels=Infinity){
  const p=PRESETS[profile]||PRESETS.balanced;
  return Math.min(Math.max(.1,dpr||1),p.dpr,Math.sqrt(Math.min(legacyPixels,p.pixels)/Math.max(1,width*height)));
 }
-function canvasScale(width,height,dpr,legacyPixels){return scaleFor(active(),width,height,dpr,legacyPixels);}
+function canvasScale(width,height,dpr,legacyPixels){const base=scaleFor(active(),width,height,dpr,legacyPixels);return root.FortyScale?.limit(base,width,height)??base;}
+function configureScale(){
+ root.FortyScale?.configure(active(),mode==='auto');
+ if(typeof root.dispatchEvent==='function')root.dispatchEvent(new CustomEvent('forty-atlas-graphics'));
+}
+root.addEventListener?.('forty-scale-change',()=>root.dispatchEvent(new CustomEvent('forty-atlas-graphics')));
 function selectMode(next){
  if(!valid(next))return false;
- const before=active();mode=next;try{root.localStorage.setItem(storageKey,mode)}catch{}
- if(before!==active()&&typeof root.dispatchEvent==='function')root.dispatchEvent(new CustomEvent('forty-atlas-graphics'));
+ mode=next;try{root.localStorage.setItem(storageKey,mode)}catch{}
+ configureScale();
  refreshControls();
  return true;
 }
@@ -29,7 +34,7 @@ function measurementText(){
  return result?.measured&&Number.isFinite(result.renderMs)&&Number.isFinite(result.frameMs)?'Map test: '+result.renderMs.toFixed(1)+' ms drawing · '+result.frameMs.toFixed(1)+' ms frame gap':benchmarkDone?'No measurement available; using safe settings.':'Local map rendering benchmark pending.';
 }
 function controls(){
- return '<div class="atlasGraphicsControl"><label>Graphics profile <select data-atlas-graphics aria-label="Graphics profile">'+['auto','smooth','balanced','detail'].map(p=>'<option value="'+p+'"'+(p===mode?' selected':'')+'>'+(p==='auto'?'Auto (recommended)':TITLE[p])+'</option>').join('')+'</select></label><small data-atlas-graphics-summary>'+summary()+'</small><small data-atlas-graphics-measurement>'+measurementText()+'</small></div>';
+ return '<div class="atlasGraphicsControl"><label>Graphics profile <select data-atlas-graphics aria-label="Graphics profile">'+['auto','smooth','balanced','detail'].map(p=>'<option value="'+p+'"'+(p===mode?' selected':'')+'>'+(p==='auto'?'Auto (recommended)':TITLE[p])+'</option>').join('')+'</select></label><small data-atlas-graphics-summary>'+summary()+'</small><small data-atlas-graphics-measurement>'+measurementText()+'</small>'+(root.FortyScale?.controls()||'')+'</div>';
 }
 function refreshControls(){
  if(!root.document)return;
@@ -38,9 +43,9 @@ function refreshControls(){
  root.document.querySelectorAll('[data-atlas-graphics-measurement]').forEach(el=>{el.textContent=measurementText()});
 }
 function resolveBenchmark(value){
- const before=active();result=value||{profile:'balanced',measured:false};benchmarkDone=true;
+ result=value||{profile:'balanced',measured:false};benchmarkDone=true;
  recommended=PRESETS[result.profile]?result.profile:'balanced';
- if(before!==active()&&typeof root.dispatchEvent==='function')root.dispatchEvent(new CustomEvent('forty-atlas-graphics'));
+ configureScale();
  refreshControls();
 }
 function open(){
@@ -66,7 +71,7 @@ function open(){
  }
  function finish(value){
   if(closed||settled)return;settled=true;clearTimeout(timeout);
-  resolveBenchmark(value);stats.textContent=summary()+' · '+measurementText();progress(100,'Ready to explore');skip.textContent='Continue';
+  resolveBenchmark(value);stats.textContent=summary()+' · '+root.FortyScale.describe();progress(100,'Ready to explore');skip.textContent='Continue';
   exitTimer=setTimeout(close,1100);
  }
  try{intro.showModal()}catch{}skip.focus({preventScroll:true});

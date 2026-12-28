@@ -254,6 +254,7 @@ window.onkeydown=e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden){playing=resume=false;saveFront();redraw()}});
 let lastHUD=0;
 function frame(now){
+  FortyScale.sample(now,playing&&document.getElementById("fortyOpening")==null);
   let elapsed=Math.min(.2,(now-last)*.001);last=now;
   if(playing){
     const before=s.kills[0]+s.kills[1];

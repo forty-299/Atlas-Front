@@ -739,6 +739,7 @@ window.onresize=()=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden){playing=false;save();hud()}});
 window.addEventListener('pagehide',save);
 function loop(now){
+  FortyScale.sample(now,playing&&!modal&&document.getElementById("fortyOpening")==null);
   const dt=Math.max(0,Math.min(.18,(now-lastTick)*.001));lastTick=now;
   if(playing&&!modal){
     lag+=dt*speed;

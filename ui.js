@@ -312,6 +312,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){running=fa
 window.addEventListener('pagehide',()=>{save()});
 let last=performance.now(),lag=0,lastPaint=-Infinity;
 function frame(now){
+  FortyScale.sample(now,running&&!modal&&document.getElementById("fortyOpening")==null);
   const delta=Math.max(0,Math.min(.15,(now-last)/1000));last=now;
   if(!modal&&running){
     lag+=delta*speed;
