@@ -28,7 +28,6 @@
 #fortyOpening .fo-map .atlas-node:nth-child(2n){animation-delay:.35s}
 #fortyOpening .fo-core,#fortyOpening #fortySkip{z-index:2}
 #fortyOpening .fo-shape{inset:4%;border-radius:50%;clip-path:none;background:repeating-radial-gradient(circle at center,#93e2cf36 0 1px,transparent 2px 20px),conic-gradient(from 20deg,transparent 0deg 280deg,#77c9b60d 290deg,#9be1d159 355deg,#a9f0d7c0 359deg,transparent 360deg);border:1px solid #92cfbe66;box-shadow:0 0 25px #69b6ae30;animation:atlasRadar 3s linear infinite}
-#fortyOpening .fo-logo{animation:atlasLogoReveal .65s .15s ease-out both;filter:drop-shadow(0 6px 14px #000c)}
 @keyframes atlasGridDrift{from{background-position:0 0,0 0}to{background-position:40px 40px,40px 40px}}
 @keyframes atlasScan{from{transform:translateY(0)}to{transform:translateY(440%)}}
 @keyframes atlasRoute{to{stroke-dashoffset:0}}
@@ -36,18 +35,39 @@
 @keyframes atlasRadar{to{transform:rotate(360deg)}}
 @keyframes atlasLogoReveal{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){#fortyOpening::before,#fortyOpening::after,#fortyOpening .fo-map .atlas-route,#fortyOpening .fo-map .atlas-node,#fortyOpening .fo-logo,#fortyOpening .fo-shape{animation:none!important;transform:none}#fortyOpening::after{display:none}#fortyOpening .fo-map .atlas-route{stroke-dashoffset:0}}
-#fortyOpening .fo-logo{border-radius:20%;box-shadow:0 0 0 1px #94eed754,0 0 28px #61d7b724}
 #fortyOpening .fo-route{background:#081624ea;border-color:#66969980}
 #fortyOpening .fo-route small{color:#9db8cf}
 #fortyOpening .fo-route progress{height:7px;box-shadow:0 0 12px #7ce7cf18}
 #fortyOpening .fo-route progress::-webkit-progress-value{background:linear-gradient(90deg,#4787b7,#95ffda)}
 #fortyOpening #fortySkip:focus:not(:focus-visible){outline:none}
 @media(max-width:540px){#fortyOpening .fo-route label{padding-right:38px}}
-/* Studio radar */
-#fortyOpening .fo-stage{width:min(64vw,40vh,284px);isolation:auto;margin-bottom:1vh}
-#fortyOpening .fo-shape{display:block;inset:0;border:1px solid #83e5d785;box-shadow:0 0 32px #38eece24;mask-image:radial-gradient(circle,transparent 52%,black 64%)}
-#fortyOpening .fo-logo{width:94%;height:auto;mix-blend-mode:screen;animation:none;box-shadow:none;filter:contrast(1.42)}
-#fortyOpening .fo-stage::after{content:"";position:absolute;inset:-4%;border-radius:50%;border:1px dashed #89e2d552;pointer-events:none}
-@media(max-height:480px){#fortyOpening .fo-stage{width:min(48vw,36vh)}}
-
-#fortyOpening .fo-stage{background:radial-gradient(circle,#091b2c 48%,#102a3c 69%,transparent 70%);mix-blend-mode:normal} #fortyOpening .fo-logo{width:86%;border-radius:0;clip-path:circle(56% at center)}
+/* v36: full, verified PNG on its own unfiltered layer. Only the radar and map animate. */
+#fortyOpening{
+ box-sizing:border-box;min-height:0;max-height:none;height:100%;height:100dvh;
+ padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important;
+ display:flex!important;flex-direction:column;align-items:center;justify-content:flex-start;
+ overflow-x:hidden!important;overflow-y:auto!important;touch-action:pan-y;overscroll-behavior:contain
+}
+#fortyOpening .fo-core{flex:none;width:min(100%,30rem);margin:auto;gap:8px;padding:6px 0;box-sizing:border-box}
+#fortyOpening .fo-stage{width:clamp(110px,min(67vw,36vh),280px);isolation:isolate;margin:0;flex:none;box-sizing:border-box}
+#fortyOpening .fo-shape{display:block;inset:0;border:1px solid #83e5d785;box-shadow:0 0 32px #38eece24;mask-image:radial-gradient(circle,transparent 52%,black 64%);pointer-events:none;z-index:0}
+#fortyOpening .fo-stage::after{content:"";position:absolute;inset:-3%;border-radius:50%;border:1px dashed #89e2d552;pointer-events:none;z-index:0}
+#fortyOpening .fo-logo{position:relative;z-index:1;width:79%;height:auto;max-width:100%;aspect-ratio:1;object-fit:contain;border-radius:8px;background:#04071e;mix-blend-mode:normal;animation:none!important;box-shadow:none;filter:none;clip-path:none;transform:none;opacity:1}
+#fortyOpening .fo-title{line-height:1.1}
+#fortyOpening .fo-subtitle{line-height:1.3;margin:0}
+#fortyOpening .fo-route{min-width:0;padding:13px 14px}
+#fortyOpening .fo-route label{padding:0;line-height:1.3;overflow-wrap:anywhere}
+#fortyOpening #atlasPct{margin-left:6px}
+#fortyOpening #fortySkip{position:static;inset:auto;width:100%;min-height:48px;border-radius:9px;background:#21465c;border-color:#75aaaf;font-size:15px;touch-action:manipulation;z-index:3}
+#fortyOpening[data-ready="true"] #fortySkip{background:#285f60;color:#ecffff;border-color:#99e8d5}
+#fortyOpening #fortySkip:focus-visible{outline:2px solid #d6fff4;outline-offset:3px}
+@media(max-height:520px) and (min-width:480px){
+ #fortyOpening .fo-core{display:grid;grid-template-columns:minmax(105px,36%) minmax(0,1fr);grid-template-areas:"stage title" "stage subtitle" "stage route" "stage action";width:min(100%,44rem);gap:7px 16px;padding:4px 0;text-align:left;align-items:center}
+ #fortyOpening .fo-stage{grid-area:stage;width:min(100%,39vh,180px);margin:auto}
+ #fortyOpening .fo-title{grid-area:title;justify-self:start;font-size:clamp(15px,3vw,22px)}
+ #fortyOpening .fo-subtitle{grid-area:subtitle;justify-self:start;font-size:9px}
+ #fortyOpening .fo-route{grid-area:route;padding:10px 12px}
+ #fortyOpening #fortySkip{grid-area:action}
+}
+@media(max-width:360px){#fortyOpening .fo-core{gap:6px}#fortyOpening .fo-route{padding:10px}}
+@media(prefers-reduced-motion:reduce){#fortyOpening .fo-shape{animation:none!important}}

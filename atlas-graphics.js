@@ -49,18 +49,21 @@ function resolveBenchmark(value){
  refreshControls();
 }
 function open(){
- const intro=document.getElementById('fortyOpening');if(!intro)return;
+ const intro=document.getElementById('fortyOpening');if(!intro||intro.dataset.atlasStarted)return;
+ intro.dataset.atlasStarted='true';
  const skip=document.getElementById('fortySkip'),bar=document.getElementById('fortyProgress'),label=document.getElementById('fortyStatus'),stats=document.getElementById('fortyResult');
+ if(!skip||!bar||!label||!stats){intro.remove();return;}
  const previous=document.activeElement,controller=typeof AbortController==='function'?new AbortController():{signal:{aborted:false},abort(){this.signal.aborted=true}};
  let closed=false,settled=false,timeout=null,exitTimer=null;
  const pct=document.createElement('span');pct.id='atlasPct';pct.style.cssText='float:right;color:#b7fbea;font-variant-numeric:tabular-nums;font-size:12px;font-weight:700';label.before(pct);
- function progress(n,txt){if(closed||settled&&n!==100)return;bar.value=n;pct.textContent=n+'%';label.textContent=txt;}
+ function progress(n,txt){if(closed||settled&&n!==100)return;bar.value=Math.max(Number(bar.value)||0,Math.min(100,n));pct.textContent=bar.value+'%';label.textContent=txt;}
+ function safeResolve(value){try{resolveBenchmark(value)}catch{result={profile:'balanced',measured:false};recommended='balanced';benchmarkDone=true;try{refreshControls()}catch{}}}
  function close(){
   if(closed)return;closed=true;controller.abort();clearTimeout(timeout);clearTimeout(exitTimer);
-  if(!settled)resolveBenchmark({profile:'balanced',measured:false});
+  if(!settled)safeResolve({profile:'balanced',measured:false});
   document.removeEventListener('keydown',key,true);
   const restore=document.activeElement===skip;try{if(intro.open)intro.close();}catch{}
-  intro.remove();if(restore&&previous instanceof HTMLElement&&previous.isConnected&&previous!==document.body)previous.focus({preventScroll:true});
+  intro.remove();if(restore&&typeof HTMLElement==='function'&&previous instanceof HTMLElement&&previous.isConnected&&previous!==document.body){try{previous.focus({preventScroll:true})}catch{}}
  }
  function key(e){
   if(closed)return;
@@ -71,10 +74,12 @@ function open(){
  }
  function finish(value){
   if(closed||settled)return;settled=true;clearTimeout(timeout);
-  resolveBenchmark(value);stats.textContent=summary()+' · '+root.FortyScale.describe();progress(100,'Ready to explore');skip.textContent='Continue';
+  // Rendering helpers are optional. Never let a graphics failure strand the modal.
+  safeResolve(value);let adaptive='';try{adaptive=root.FortyScale?.describe?.()||'';}catch{}
+  stats.textContent=summary()+(adaptive?' · '+adaptive:'');progress(100,'Ready to explore');skip.textContent='Continue';intro.dataset.ready='true';
   exitTimer=setTimeout(close,1100);
  }
- try{intro.showModal()}catch{}skip.focus({preventScroll:true});
+ try{intro.showModal()}catch{}try{skip.focus({preventScroll:true})}catch{}
  skip.addEventListener('click',close);intro.addEventListener('cancel',e=>{e.preventDefault();close()});document.addEventListener('keydown',key,true);
  progress(10,'Preparing local map test');
  timeout=setTimeout(()=>{controller.abort();finish({profile:'balanced',measured:false})},2200);

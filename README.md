@@ -1,8 +1,8 @@
 # Atlas Front · World Command
 
-**Forty Studios — v35: Settlement Cartography**
+**Forty Studios — v36: Clear Start**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v35 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v35.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v36 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v36.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
 
@@ -13,6 +13,12 @@ Open Settings in World Command or Skirmish, or Game menu in Campaign.
 Leave the graphics profile and Render scale on Auto to start from the local calibration result. During play, two slow seconds lower the render scale one step. Six healthy seconds restore a step up to the calibrated limit. The lowest automatic scale is 60% before the pixel cap.
 
 Low lag caps the scale at 72% and 1.1 million pixels. Balanced caps it at 86% and 2.1 million pixels. Full uses the graphics profile’s resolution. These choices are saved locally. A manual graphics profile disables automatic scaling. Fixed scale choices still apply. Simulation rules and the number of simulated objects stay the same.
+
+## New in v36
+
+- Fixed the damaged embedded opening-screen WebP: Atlas now uses a clean, complete PNG from the supplied Forty Studios artwork, with no image filters, clipping, blending or animated transforms on the wordmark. The map/radar animations remain.
+- Portrait and landscape loading layouts keep the progress information and a large Skip/Continue action together within safe areas; very short viewports may scroll rather than cut off controls. Reduced motion is respected.
+- Missing/failed render-scale helpers and failed or timed-out benchmarks use a safe fallback; Skip, Continue, Escape and automatic completion remove the modal. Manual graphics preferences and existing world saves remain untouched.
 
 ## New in v35
 
