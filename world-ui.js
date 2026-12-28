@@ -445,9 +445,44 @@ function civicComparisonMenu(){
  $('civicCompareOpenB').onclick=()=>{if(!$('civicCompareOpenB').disabled)civicMenu($('civicCompareB').value)};
  $('civicCompareBack').onclick=civicDashboardMenu;refresh();
 }
+// A read-only schedule of actual funded civilian projects, not projected national data.
+function civicConstructionQueue(w,query=''){
+ const rows=[];
+ for(const r of civicDashboard(w,query,'active','name')){
+  for(const [type,p] of Object.entries(r.projects)){
+   if(p.finish<=w.time)continue;
+   rows.push({key:r.key,name:r.name,type,label:CIVIC_TYPES[type].label,level:p.level,
+    progress:Math.round(civicProgress(w,p)*100),remaining:p.finish-w.time,
+    funded:p.cost,unspent:civicRefund(w,p)});
+  }
+ }
+ return rows.sort((a,b)=>a.remaining-b.remaining||a.name.localeCompare(b.name)||a.type.localeCompare(b.type));
+}
+function civicConstructionMenu(){
+ pop('Construction queue','<p>Track funded civilian projects across the world, in order of completion. World time pauses in this panel.</p><input id="constructionQuery" type="search" placeholder="Find a country" aria-label="Find a country"><p id="constructionSummary" role="status"></p><div id="constructionRows" class="civicCards"></div>'+btn('constructionReturn','Return to running world',true)+btn('constructionBack','World development'));
+ function refresh(){
+  const rows=civicConstructionQueue(world,$('constructionQuery').value);
+  $('constructionSummary').textContent=rows.length+' active projects · '+rows.reduce((n,r)=>n+r.funded,0).toLocaleString()+' credits funded · '+rows.reduce((n,r)=>n+r.unspent,0).toLocaleString()+' unspent (potential refund)';
+  const nodes=rows.map(r=>{
+   const card=document.createElement('section');card.className='civicCard';
+   const title=document.createElement('strong');title.textContent=r.name+' · '+r.label+' level '+r.level;
+   const progress=document.createElement('progress');progress.max=100;progress.value=r.progress;progress.setAttribute('aria-label',r.name+' '+r.label+' construction');
+   const timing=document.createElement('small');timing.textContent=r.progress+'% built · '+Math.ceil(r.remaining)+' world seconds remaining';
+   const cost=document.createElement('small');cost.textContent=r.funded.toLocaleString()+' credits funded · '+r.unspent.toLocaleString()+' unspent';
+   const open=document.createElement('button');open.textContent='Open '+r.name;open.dataset.constructionKey=r.key;
+   card.append(title,progress,timing,cost,open);return card;
+  });
+  if(!nodes.length){const p=document.createElement('p');p.textContent='No active projects match. Fund a project in a country’s civic menu.';nodes.push(p)}
+  $('constructionRows').replaceChildren(...nodes);
+ }
+ $('constructionQuery').oninput=refresh;
+ $('constructionRows').onclick=e=>{const b=e.target.closest('[data-construction-key]');if(b)civicMenu(b.dataset.constructionKey)};
+ $('constructionReturn').onclick=()=>{close();if(!playing)toggle()};
+ $('constructionBack').onclick=civicDashboardMenu;refresh();
+}
 function civicDashboardMenu(){
  const active=civicDashboard(world,'','active'),all=civicDashboard(world);
- pop('World development','<p>'+all.reduce((n,r)=>n+r.completed,0)+' civilian upgrades completed · '+active.reduce((n,r)=>n+r.active,0)+' under construction in '+active.length+' nations</p>'+btn('showCivicMap',settings.civicView?'Return to political map':'Show development map',true)+btn('compareCivic','Compare two countries')+'<input id="civicQuery" type="search" placeholder="Find a nation" aria-label="Find a nation"><div class="ledgerFilters"><label>Show<select id="civicFilter"><option value="all">All nations</option><option value="active">Under construction</option><option value="completed">Completed upgrades</option><option value="untouched">No projects yet</option></select></label><label>Sort<select id="civicSort"><option value="active">Most active</option><option value="completed">Most developed</option><option value="name">Name A–Z</option></select></label></div><small id="civicCount"></small><div id="civicList"></div>'+btn('civicDashboardBack','Back to menu',true));
+ pop('World development','<p>'+all.reduce((n,r)=>n+r.completed,0)+' civilian upgrades completed · '+active.reduce((n,r)=>n+r.active,0)+' under construction in '+active.length+' nations</p>'+btn('showCivicMap',settings.civicView?'Return to political map':'Show development map',true)+btn('compareCivic','Compare two countries')+btn('constructionQueue','Construction queue · '+active.reduce((n,r)=>n+r.active,0))+'<input id="civicQuery" type="search" placeholder="Find a nation" aria-label="Find a nation"><div class="ledgerFilters"><label>Show<select id="civicFilter"><option value="all">All nations</option><option value="active">Under construction</option><option value="completed">Completed upgrades</option><option value="untouched">No projects yet</option></select></label><label>Sort<select id="civicSort"><option value="active">Most active</option><option value="completed">Most developed</option><option value="name">Name A–Z</option></select></label></div><small id="civicCount"></small><div id="civicList"></div>'+btn('civicDashboardBack','Back to menu',true));
  function refresh(){
   const rows=civicDashboard(world,$('civicQuery').value,$('civicFilter').value,$('civicSort').value);
   $('civicCount').textContent=rows.length+' of '+all.length+' nations';
@@ -465,6 +500,7 @@ function civicDashboardMenu(){
  $('civicList').onclick=e=>{const row=e.target.closest('[data-civic-key]');if(row)civicMenu(row.dataset.civicKey);};
  $('showCivicMap').onclick=()=>{setMapColorMode(settings.civicView?'political':'civic');focus=0;intervening=false;close();fullView();invalidate();save()};
  $('compareCivic').onclick=civicComparisonMenu;
+ $('constructionQueue').onclick=civicConstructionMenu;
  $('civicDashboardBack').onclick=menu;refresh();
 }
 
