@@ -234,6 +234,24 @@ function claimedProvinces(world,key=null){
  return Object.keys(world.provinceClaims||{}).filter(id=>rows[id]&&(!root||provinceOwner(world,id)===root));
 }
 const provinceLabel=id=>provinceRows()[id]?.[1]||id;
+// Peaceful diplomatic correction of an existing fictional map settlement.
+// It does not start a conflict, choose a target, change credits or move pieces.
+function previewRegionReturn(world,id){
+ const row=provinceRows()[id];
+ if(!row||!Object.hasOwn(world.provinceClaims||{},id))return {error:'This region is not part of a current settlement.'};
+ const from=provinceOwner(world,id),to=sovereign(world,row[0]);
+ if(!from||!to||from===to)return {error:'This region is already with its source country.'};
+ if(warAt(world,from)||warAt(world,to))return {error:'Both countries must be at peace.'};
+ return {id,from,to,label:provinceLabel(id)};
+}
+function returnSettledRegion(world,id,expected){
+ const r=previewRegionReturn(world,id);if(r.error)return r.error;
+ if(!expected||expected.from!==r.from||expected.to!==r.to)return 'Ownership changed. Open the treaty again.';
+ delete world.provinceClaims[id];
+ diplomaticEvent(world,'province-return',[r.to,r.from],{regions:[id]});
+ return '';
+}
+
 
 // Observer-only inventory of current region transfers. No changes to ownership.
 function settledRegionRows(world,key){
@@ -586,7 +604,7 @@ function diplomaticEvent(world,kind,codes,details={}){
   if(world.diplomaticEvents.length>96)world.diplomaticEvents.length=96;
 }
 // Read-only view: identities are the historical country codes, not today's owners.
-const diplomacyCategories={alliance:['alliance','leave','alliance-name'],economy:['money','transfer'],civic:['civic-start','civic-cancel','civic-complete'],conflict:['justify','cancel','ai-war','war','peace','annexation','province-settlement'],revolt:['revolt-independence','revolt-government','civil-start','civil-end']};
+const diplomacyCategories={alliance:['alliance','leave','alliance-name'],economy:['money','transfer'],civic:['civic-start','civic-cancel','civic-complete'],conflict:['justify','cancel','ai-war','war','peace','annexation','province-settlement','province-return'],revolt:['revolt-independence','revolt-government','civil-start','civil-end']};
 function diplomacyHistory(world,key=null,category='all'){
   const kinds=diplomacyCategories[category];
   return (world.diplomaticEvents||[]).filter(e=>

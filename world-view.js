@@ -145,7 +145,20 @@ function regionAt(x,y,strict=false){
       if(!target||r.area<target.area)target=r;
     }
   }
-  base.restore();if(target)return provinceClaimAt(world,target.key,a,b)||target.key;
+  if(target){
+    const claimed=provinceClaimAt(world,target.key,a,b);
+    // Map picking follows the tiny visual repair strips, while the underlying
+    // simulation's province geometry remains the original board artwork.
+    if(!claimed)for(const id of claimedProvinces(world)){
+      if(provinceRows()[id][0]!==target.key)continue;
+      const zone=settlementPathFor(id);if(!zone)continue;
+      const bnd=zone.bounds;if(a>=bnd.a&&a<=bnd.c&&b>=bnd.b&&b<=bnd.d&&base.isPointInPath(zone.shape,a,b)){
+        base.restore();return provinceOwner(world,id)||target.key;
+      }
+    }
+    base.restore();return claimed||target.key;
+  }
+  base.restore();
   if(strict)return null;
   let closest=Infinity,near;
   for(const k of powers){
@@ -233,6 +246,79 @@ function drawAllianceBadges(g,k){
  return drawn;
 }
 const settlementPaths=new Map();
+let seamLoadStarted=false;
+function ensureProvinceSeams(){
+ if(seamLoadStarted||typeof provinceDisplaySeamRings!=='undefined')return;
+ seamLoadStarted=true;
+ // The extra cartography is not fetched or decoded for the initial game.
+ // The relative classic script also works in the offline ZIP.
+ const script=document.createElement('script');script.src='province-seams.js?rev=35';
+ script.onload=()=>{settlementPaths.clear();invalidate();};
+ document.head.append(script);
+}
+function settlementPathFor(id){
+ if(settlementPaths.has(id))return settlementPaths.get(id);
+ const row=provinceRows()[id];if(!row)return null;
+ const rings=[...row[2],...(typeof provinceDisplaySeamRings==='undefined'?[]:provinceDisplaySeamRings(id))];
+ const shape=new Path2D();for(const ring of rings)shape.addPath(shapePath(ring));
+ const zone={shape,bounds:bounds(rings.flat())};settlementPaths.set(id,zone);return zone;
+}
+// Political cartography for fictional settled regions only. A unique colour
+// encodes each sovereign, independent of the cosmetic map colour or alliance.
+// Exact checks reject antialias blends rather than inventing tiny new states.
+function decodedOwnerIds(rgba){
+ const ids=new Uint16Array(rgba.length/4);
+ for(let p=0,i=0;p<ids.length;p++,i+=4){
+  const r=rgba[i];ids[p]=rgba[i+3]===0?0:rgba[i+3]===255&&r>0&&rgba[i+1]===(r*73&255)&&rgba[i+2]===(r*151&255)?r:256;
+ }
+ return ids;
+}
+function paintOwnerEdges(ids,w,h,out,selected=[]){
+ // A pair sampled across each pixel handles a blended one-pixel seam.
+ // Coast edges are already painted by the map; only highlight them on selection.
+ const a=selected[0]||-1,b=selected[1]||-1;
+ const pair=(u,v)=>{
+  if(u===v||u===256||v===256)return 0;
+  if(u===a||v===a)return 2;
+  if(u===b||v===b)return 3;
+  return u&&v?1:0;
+ };
+ const colors=[[0,0,0,0],[16,35,56,220],[126,205,255,240],[255,146,142,240]];
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+  const i=y*w+x,c=ids[i];let e=pair(ids[i-1],ids[i+1])||pair(ids[i-w],ids[i+w])||pair(c,ids[i+1])||pair(c,ids[i+w]);
+  // Diagonal shores and narrow mixed-pixel seams.
+  if(!e&&c===256)e=pair(ids[i-w-1],ids[i+w+1])||pair(ids[i-w+1],ids[i+w-1]);
+  if(e){let j=i*4;out[j]=colors[e][0];out[j+1]=colors[e][1];out[j+2]=colors[e][2];out[j+3]=colors[e][3];}
+ }
+}
+const displayOwnerIndices=new Map(Object.keys(atlas).sort().map((key,i)=>[key,i+1]));
+let ownershipCanvas,ownershipContext,edgeCanvas,edgeContext;
+function ownerMaskColor(key){
+ const i=displayOwnerIndices.get(key)||254;
+ return 'rgb('+i+','+(i*73&255)+','+(i*151&255)+')';
+}
+function paintSettledOwnershipEdges(g,nations,zones){
+ // Recompute only when the static map is dirty and a claim is visible.
+ // Resolution is bounded independently of simulation/graphics settings.
+ const scale=Math.min(1.4,px,Math.sqrt(950000/Math.max(1,W*H)));
+ const w=Math.max(2,Math.round(W*scale)),h=Math.max(2,Math.round(H*scale));
+ if(!ownershipCanvas){
+  ownershipCanvas=document.createElement('canvas');ownershipContext=ownershipCanvas.getContext('2d',{willReadFrequently:true});
+  edgeCanvas=document.createElement('canvas');edgeContext=edgeCanvas.getContext('2d');
+ }
+ if(ownershipCanvas.width!==w||ownershipCanvas.height!==h){ownershipCanvas.width=edgeCanvas.width=w;ownershipCanvas.height=edgeCanvas.height=h;}
+ const m=ownershipContext;m.resetTransform();m.clearRect(0,0,w,h);
+ m.setTransform(w/W,0,0,h/H,0,0);placeWorld(m);
+ for(const [root,path] of nations){m.fillStyle=ownerMaskColor(root);m.fill(path);}
+ for(const z of zones){m.save();m.clip(z.parent);m.fillStyle=ownerMaskColor(z.root);m.fill(z.shape);m.restore();}
+ m.resetTransform();
+ const ids=decodedOwnerIds(m.getImageData(0,0,w,h).data);
+ const edge=edgeContext.createImageData(w,h);
+ paintOwnerEdges(ids,w,h,edge.data,picks.map(k=>displayOwnerIndices.get(k)));
+ edgeContext.putImageData(edge,0,0);
+ g.save();g.setTransform(px,0,0,px,0,0);g.imageSmoothingEnabled=true;g.drawImage(edgeCanvas,0,0,W,H);g.restore();
+}
+
 function drawMap(){
   provinceFrame++;
   dirty=false;const g=base,k=view.k;
@@ -301,23 +387,26 @@ function drawMap(){
   }
   // Paint settled map provinces only, clipped to the original game land.
   // Cache paths lazily so unclaimed regions add no work to normal redraws.
+  const settlementGroups=new Map(),paintedSettlements=[];
   for(const id of claimedProvinces(world)){
     const row=provinceRows()[id],root=provinceOwner(world,id),parent=land.get(row[0]);
     if(!root||!parent)continue;
-    let zone=settlementPaths.get(id);
-    if(!zone){
-      const shape=new Path2D();for(const ring of row[2])shape.addPath(shapePath(ring));
-      zone={shape,bounds:bounds(row[2].flat())};settlementPaths.set(id,zone);
-    }
+    const zone=settlementPathFor(id);
     const b=zone.bounds;if(b.a>x1||b.c<x0||b.b>y1||b.d<y0)continue;
-    g.save();g.clip(parent);g.fillStyle=displayFill(root);g.fill(zone.shape);
-    g.strokeStyle='#23374ad9';g.lineWidth=clamp(k*.12,.7,1.35)/k;g.stroke(zone.shape);
-    if(picks.includes(root)){g.strokeStyle=ink[picks.indexOf(root)];g.lineWidth=2.2/k;g.stroke(zone.shape);}
-    g.restore();
+    // Same-owner neighbouring tiles share a single fill, suppressing
+    // hairline antialias seams before the ownership border pass.
+    const groupKey=row[0]+':'+root;
+    let group=settlementGroups.get(groupKey);
+    if(!group){group={parent,root,shape:new Path2D()};settlementGroups.set(groupKey,group);}
+    group.shape.addPath(zone.shape);
   }
+  for(const zone of settlementGroups.values()){
+    g.save();g.clip(zone.parent);g.fillStyle=displayFill(zone.root);g.fill(zone.shape);g.restore();paintedSettlements.push(zone);
+  }
+  if(paintedSettlements.length){ensureProvinceSeams();paintSettledOwnershipEdges(g,nations,paintedSettlements);}
   lakesInView(x0,y0,x1,y1,k);paintLakes(g,k);
-  refreshSharedBorders(x0,y0,x1,y1);paintSharedBorders(g,k);
-  for(let [key,path] of selection){
+  refreshSharedBorders(x0,y0,x1,y1);paintSharedBorders(g,k,paintedSettlements.length>0);
+  for(let [key,path] of paintedSettlements.length?[]:selection){
     const side=picks.indexOf(key);
     // Draw only the portion outside the selected union. This suppresses
     // internal source borders when connected territories are selected.
@@ -481,7 +570,7 @@ function draw(){
   }
   drawGarrisons();
   for(const s of world.wars)drawBattle(s);
-  if(cursorKey&&!current()){
+  if(cursorKey&&!current()&&!claimedProvinces(world).some(id=>provinceOwner(world,id)===cursorKey||sovereign(world,provinceRows()[id][0])===cursorKey)){
     gc.save();placeWorld(gc);gc.strokeStyle='#ffdfa1';gc.lineWidth=3.8/view.k;
     const united=new Path2D();for(const key of territoriesOf(world,cursorKey))for(let r of paths[key].group)united.addPath(r.path);
     const [x0,y0]=toMap(-4,-4),[x1,y1]=toMap(W+4,H+4),outside=new Path2D();
