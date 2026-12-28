@@ -196,7 +196,7 @@ function pop(title,content){
 }
 function picker(onPick=null){
   drawNext=true;
-  pop(diplomacyTarget?'Choose a target country':'Find a country','<input id="filter" type="search" placeholder="Search by country or capital" aria-label="Search countries" autocomplete="off"><div id="searchList"></div>');
+  pop(diplomacyTarget?'Choose a target country':'Find a country','<input id="filter" type="search" placeholder="Search by country or capital" aria-label="Search countries" autocomplete="off"><div id="searchList"></div>'+(!diplomacyTarget&&!onPick?btn('findCity','Find a city'):''));
   const refresh=()=>{
     const str=$('filter').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
     const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -209,7 +209,39 @@ function picker(onPick=null){
     const target=e.target.closest('[data-code]');if(!target)return;
     close();if(typeof onPick==='function'){onPick(owner(target.dataset.code));return}choose(target.dataset.code,true);
   };
+  if($('findCity'))$('findCity').onclick=cityMenu;
   refresh();$('filter').focus();
+}
+// Geographic lookup indexes the existing map artwork only; no simulation state changes.
+function cityDirectory(){
+ const rows=[];
+ for(const [code,geo] of Object.entries(atlas))for(const [i,city] of geo.cities.entries()){
+   const [name,x,y]=city;if(name&&Number.isFinite(x)&&Number.isFinite(y))rows.push({code,country:geo.name,name,x,y,capital:i===0});
+ }
+ for(const [code,name,x,y] of mapPlaces)if(name&&Number.isFinite(x)&&Number.isFinite(y))rows.push({code,country:atlas[code].name,name,x,y,capital:false});
+ return rows.sort((a,b)=>a.name.localeCompare(b.name)||a.country.localeCompare(b.country));
+}
+function citySearch(rows,query='',capitals=false){
+ const normalize=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const words=normalize(query).split(/\s+/).filter(Boolean);
+ return rows.filter(r=>(!capitals||r.capital)&&words.every(w=>normalize(r.name+' '+r.country+' '+r.code).includes(w)));
+}
+function cityMenu(){
+ const cities=cityDirectory();
+ pop('Find a city','<p>Explore mapped capitals and other towns. Select a place to center the map; no political or world changes.</p><input id="cityQuery" type="search" aria-label="Search cities" placeholder="City or country" autocomplete="off"><label class="bookmarkFilter"><input id="capitalOnly" type="checkbox"> Capitals only</label><small id="cityCount" role="status"></small><div id="searchList" aria-label="City results"></div>'+btn('cityBack','Find a country')+btn('cityMenuBack','Back to menu'));
+ let shown=[];
+ function refresh(){
+  const matches=citySearch(cities,$('cityQuery').value,$('capitalOnly').checked);shown=matches.slice(0,80);
+  $('cityCount').textContent=matches.length+(matches.length===1?' place':' places')+(matches.length>shown.length?' · showing first '+shown.length+'; narrow your search':'');
+  const buttons=shown.map((r,i)=>{const b=document.createElement('button');b.type='button';b.dataset.city=String(i);const label=document.createElement('strong');label.textContent=r.name;const sub=document.createElement('small');sub.textContent=r.country+(r.capital?' · Capital':'');b.append(label,sub);return b;});
+  if(!buttons.length){const p=document.createElement('p');p.textContent='No matching city on this map.';buttons.push(p);}
+  $('searchList').replaceChildren(...buttons);$('searchList').scrollTop=0;
+ }
+ $('cityQuery').oninput=refresh;$('capitalOnly').onchange=refresh;
+ $('searchList').onclick=e=>{const b=e.target.closest('[data-city]');if(!b)return;const r=shown[Number(b.dataset.city)];if(!r)return;
+  focus=0;intervening=false;clearChoice();close();refreshArea();view={x:r.x,y:r.y,k:Math.max(fitZoom,220)};boundView();invalidate();save();notify('Centered on '+r.name+' · '+r.country);
+ };
+ $('cityBack').onclick=()=>picker();$('cityMenuBack').onclick=menu;refresh();$('cityQuery').focus();
 }
 function peaceDialog(s){
   if(!s)return;
@@ -827,10 +859,10 @@ function revoltMenu(selected=null){
  $('revoltBack').onclick=()=>selected?inspectNation(selected):menu();
 }
 function menu(){
-  pop('Atlas Front',btn('stay','Back to map',true)+btn('newBattle','Diplomacy')+btn('list','World history')+btn('menuAlliances','Alliances')+btn('nationLedger','Nation ledger')+btn('menuCivic','World development')+btn('menuBookmarks','★ Bookmarks · '+observerBookmarks(world).length)+btn('menuJournal','Observer journal · '+observerNotes(world).length)+btn('menuRevolts','Revolts · '+Object.keys(world.revolts.civil||{}).length+' active')+btn('modes','Game modes')+btn('guide','How to play')+btn('options','Settings')+btn('checkpoints','World checkpoints')+btn('fresh','Reset world')+
+  pop('Atlas Front',btn('stay','Back to map',true)+btn('newBattle','Diplomacy')+btn('list','World history')+btn('menuAlliances','Alliances')+btn('nationLedger','Nation ledger')+btn('menuCities','Find a city')+btn('menuCivic','World development')+btn('menuBookmarks','★ Bookmarks · '+observerBookmarks(world).length)+btn('menuJournal','Observer journal · '+observerNotes(world).length)+btn('menuRevolts','Revolts · '+Object.keys(world.revolts.civil||{}).length+' active')+btn('modes','Game modes')+btn('guide','How to play')+btn('options','Settings')+btn('checkpoints','World checkpoints')+btn('fresh','Reset world')+
   '<small>'+(saveOK?'Your world saves automatically in this browser.':'Storage unavailable. Keep this tab open to continue.')+'</small>');
   $('stay').onclick=close;$('newBattle').onclick=()=>{close();overview()};
-  $('list').onclick=warsMenu;$('menuAlliances').onclick=allianceMenu;$('nationLedger').onclick=()=>ledgerMenu();$('menuCivic').onclick=civicDashboardMenu;$('menuBookmarks').onclick=()=>ledgerMenu(true);$('menuJournal').onclick=()=>journalMenu();$('menuRevolts').onclick=()=>revoltMenu();$('modes').onclick=modes;$('guide').onclick=guide;$('options').onclick=()=>options();$('checkpoints').onclick=()=>checkpointsMenu();
+  $('list').onclick=warsMenu;$('menuAlliances').onclick=allianceMenu;$('nationLedger').onclick=()=>ledgerMenu();$('menuCities').onclick=cityMenu;$('menuCivic').onclick=civicDashboardMenu;$('menuBookmarks').onclick=()=>ledgerMenu(true);$('menuJournal').onclick=()=>journalMenu();$('menuRevolts').onclick=()=>revoltMenu();$('modes').onclick=modes;$('guide').onclick=guide;$('options').onclick=()=>options();$('checkpoints').onclick=()=>checkpointsMenu();
   $('fresh').onclick=()=>{pop('Reset world?','<p>This clears alliances, revolts and generated flags, bookmarks, observer notes, civic projects and upgrades, diplomatic history, wars, saved troops and forts, results and territory changes on this world map. Your other modes are unaffected.</p>'+btn('cancel','Keep this world',true)+btn('confirm','Reset world'));
     $('cancel').onclick=close;$('confirm').onclick=()=>{playing=true;world=freshWorld();focus=0;close();overview()}};
 }

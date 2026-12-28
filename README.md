@@ -1,8 +1,8 @@
 # Atlas Front · World Command
 
-**Forty Studios — v41: Project History**
+**Forty Studios — v42: City Explorer**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v41 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v41.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v42 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v42.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
 
@@ -13,6 +13,10 @@ Open Settings in World Command or Skirmish, or Game menu in Campaign.
 Leave the graphics profile and Render scale on Auto to start from the local calibration result. During play, two slow seconds lower the render scale one step. Six healthy seconds restore a step up to the calibrated limit. The lowest automatic scale is 60% before the pixel cap.
 
 Low lag caps the scale at 72% and 1.1 million pixels. Balanced caps it at 86% and 2.1 million pixels. Full uses the graphics profile’s resolution. These choices are saved locally. A manual graphics profile disables automatic scaling. Fixed scale choices still apply. Simulation rules and the number of simulated objects stay the same.
+
+## New in v42
+
+- Find a city, from the main menu or the country finder, searches existing map cities and capitals (case/accent-insensitive). Filter capitals, enter a city or original geographic country, and select a result to center the map. The result list is capped at 80 for responsiveness and reports the actual match count. No political or world-state changes.
 
 ## New in v41
 
