@@ -267,19 +267,35 @@ function ledgerMenu(bookmarksOnly=false){
  $('ledgerList').onclick=e=>{const b=e.target.closest('[data-ledger-key]');if(b)inspectNation(b.dataset.ledgerKey);};
  $('ledgerBack').onclick=menu;$('ledgerTreasuryMap').onclick=()=>{setMapColorMode('treasury');close();fullView();save();};refresh();
 }
-function timelineMenu(key=null){
+// Totals cover only retained matching events, never imagined lifetime spending.
+function civicHistoryTotals(events){
+ return events.reduce((a,e)=>{
+   if(e.kind==='civic-start')a.funded+=Number.isFinite(e.amount)?e.amount:0;
+   if(e.kind==='civic-cancel')a.refunded+=Number.isFinite(e.amount)?e.amount:0;
+   if(e.kind==='civic-complete')a.completed++;
+   return a;
+ },{funded:0,refunded:0,completed:0});
+}
+function timelineMenu(key=null,initialCategory='all',returnTo=null){
   pop(key?name(key)+' · Timeline':'Diplomacy timeline',
     '<p>Search and export the last 96 political events saved with your world. Filters never alter history.</p>'+
     '<input id="timelineQuery" type="search" placeholder="Country, alliance, event or name" aria-label="Search diplomacy events" autocomplete="off">'+
     '<div class="ledgerFilters"><label>Event category<select id="eventCategory"><option value="all">All events</option><option value="alliance">Alliances</option><option value="economy">Treasury</option><option value="civic">Civic development</option><option value="conflict">Conflict and peace</option><option value="revolt">Revolts</option></select></label>'+
     '<label>Sort by<select id="timelineOrder"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label></div>'+
-    '<small id="eventCount" role="status"></small><div id="timelineList" aria-label="Diplomacy events"></div>'+
+    '<label id="civicEventFilter" hidden>Project event<select id="civicEventKind"><option value="all">All project events</option><option value="civic-start">Funded</option><option value="civic-complete">Completed</option><option value="civic-cancel">Cancelled</option></select></label><p id="civicEventTotals" role="status" hidden></p><small id="eventCount" role="status"></small><div id="timelineList" aria-label="Diplomacy events"></div>'+
     btn('timelineExport','Export matching events')+'<small id="timelineStatus" role="status"></small>'+
-    btn('timelineBack',key?'Back to country':'Back to world history',true));
-  const matches=()=>diplomacyMatches(diplomacyHistory(world,key,$('eventCategory').value),$('timelineQuery').value,$('timelineOrder').value,eventText);
+    btn('timelineBack',returnTo?'Back to development':key?'Back to country':'Back to world history',true));
+  $('eventCategory').value=initialCategory;
+  const matches=()=>{const category=$('eventCategory').value,kind=$('civicEventKind').value;
+    const events=diplomacyHistory(world,key,category).filter(e=>category!=='civic'||kind==='all'||e.kind===kind);
+    return diplomacyMatches(events,$('timelineQuery').value,$('timelineOrder').value,eventText);
+  };
   const render=()=>{
     const events=matches(),total=diplomacyHistory(world,key).length;
     $('eventCount').textContent=events.length+' of '+total+' events';
+    const showCivic=$('eventCategory').value==='civic';
+    $('civicEventFilter').hidden=!showCivic;$('civicEventTotals').hidden=!showCivic;
+    if(showCivic){const a=civicHistoryTotals(events);$('civicEventTotals').textContent=a.funded.toLocaleString()+' credits funded · '+a.refunded.toLocaleString()+' returned · '+a.completed+' completed (matching recorded events)';}
     $('timelineExport').disabled=!events.length;
     $('timelineStatus').textContent='';
     const rows=events.map(e=>{
@@ -291,14 +307,14 @@ function timelineMenu(key=null){
     if(!rows.length){const empty=document.createElement('p');empty.textContent='No matching events yet.';rows.push(empty)}
     $('timelineList').replaceChildren(...rows);$('timelineList').scrollTop=0;
   };
-  $('eventCategory').onchange=render;$('timelineQuery').oninput=render;$('timelineOrder').onchange=render;
+  $('eventCategory').onchange=render;$('civicEventKind').onchange=render;$('timelineQuery').oninput=render;$('timelineOrder').onchange=render;
   $('timelineExport').onclick=()=>{
     const events=matches();if(!events.length)return;
     const url=URL.createObjectURL(new Blob([diplomacyExportText(events,fmt,eventText)],{type:'text/plain;charset=utf-8'}));
     const a=document.createElement('a');a.href=url;a.download='Atlas-Front-Diplomacy-Timeline.txt';document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),30000);$('timelineStatus').textContent=events.length+' matching events exported.';
   };
-  $('timelineBack').onclick=()=>key?inspectNation(key):warsMenu();
+  $('timelineBack').onclick=()=>returnTo?returnTo():key?inspectNation(key):warsMenu();
   render();
 }
 function allianceMenu(){
@@ -397,7 +413,7 @@ function civicMenu(key){
    (p?'<progress max="100" value="'+Math.round(civicProgress(world,p)*100)+'"></progress><small>'+Math.round(civicProgress(world,p)*100)+'% built · '+Math.max(0,Math.ceil(p.finish-world.time))+' world seconds remaining</small><button data-civic-cancel="'+type+'">Cancel · Refund '+civicRefund(world,p)+' credits</button>':
     level===MAX_CIVIC_LEVEL?'<small>Fully developed</small>': '<p>Level '+next+' · '+(d.cost*next).toLocaleString()+' credits · '+(d.duration*next)+' world seconds</p><button data-civic-start="'+type+'" '+(quote.error?'disabled':'')+' class="primary">Fund project</button>'+(quote.error?'<small>'+escapeLabel(quote.error)+'</small>':''))+'</section>';
  }).join('');
- pop(name(key)+' · Civic development','<p><strong>'+s.completed+' / 15 upgrades completed · '+s.active+' building</strong><br>'+treasury(world,key).toLocaleString()+' fictional credits available.</p><p>Develop public services using the nation’s treasury. Projects advance only while world time runs. These are game-only levels, not real national statistics; they have no military effects.</p><div class="civicCards" id="civicCards">'+cards+'</div><p id="civicStatus" role="status"></p>'+btn('civicContinue','Return to running world',true)+btn('civicWorld','World development')+btn('civicBack','Back to country'));
+ pop(name(key)+' · Civic development','<p><strong>'+s.completed+' / 15 upgrades completed · '+s.active+' building</strong><br>'+treasury(world,key).toLocaleString()+' fictional credits available.</p><p>Develop public services using the nation’s treasury. Projects advance only while world time runs. These are game-only levels, not real national statistics; they have no military effects.</p><div class="civicCards" id="civicCards">'+cards+'</div><p id="civicStatus" role="status"></p>'+btn('civicContinue','Return to running world',true) +btn('civicHistory','Project history')+btn('civicWorld','World development')+btn('civicBack','Back to country'));
  $('civicCards').onclick=e=>{
   const start=e.target.closest('[data-civic-start]'),cancel=e.target.closest('[data-civic-cancel]');
   if(!start&&!cancel)return;
@@ -407,6 +423,7 @@ function civicMenu(key){
   save();invalidate();civicMenu(key);$('civicStatus').textContent=start?'Project funded. Resume the world to build.':'Project cancelled; unspent credits returned.';
  };
  $('civicBack').onclick=()=>inspectNation(key);$('civicWorld').onclick=civicDashboardMenu;
+ $('civicHistory').onclick=()=>timelineMenu(key,'civic',()=>civicMenu(key));
  $('civicContinue').onclick=()=>{close();if(!playing)toggle();};
 }
 // Compare two sovereigns using only fictional civic and treasury state.
@@ -482,7 +499,7 @@ function civicConstructionMenu(){
 }
 function civicDashboardMenu(){
  const active=civicDashboard(world,'','active'),all=civicDashboard(world);
- pop('World development','<p>'+all.reduce((n,r)=>n+r.completed,0)+' civilian upgrades completed · '+active.reduce((n,r)=>n+r.active,0)+' under construction in '+active.length+' nations</p>'+btn('showCivicMap',settings.civicView?'Return to political map':'Show development map',true)+btn('compareCivic','Compare two countries')+btn('constructionQueue','Construction queue · '+active.reduce((n,r)=>n+r.active,0))+'<input id="civicQuery" type="search" placeholder="Find a nation" aria-label="Find a nation"><div class="ledgerFilters"><label>Show<select id="civicFilter"><option value="all">All nations</option><option value="active">Under construction</option><option value="completed">Completed upgrades</option><option value="untouched">No projects yet</option></select></label><label>Sort<select id="civicSort"><option value="active">Most active</option><option value="completed">Most developed</option><option value="name">Name A–Z</option></select></label></div><small id="civicCount"></small><div id="civicList"></div>'+btn('civicDashboardBack','Back to menu',true));
+ pop('World development','<p>'+all.reduce((n,r)=>n+r.completed,0)+' civilian upgrades completed · '+active.reduce((n,r)=>n+r.active,0)+' under construction in '+active.length+' nations</p>'+btn('showCivicMap',settings.civicView?'Return to political map':'Show development map',true)+btn('compareCivic','Compare two countries')+btn('constructionQueue','Construction queue · '+active.reduce((n,r)=>n+r.active,0))+btn('worldCivicHistory','Project history')+'<input id="civicQuery" type="search" placeholder="Find a nation" aria-label="Find a nation"><div class="ledgerFilters"><label>Show<select id="civicFilter"><option value="all">All nations</option><option value="active">Under construction</option><option value="completed">Completed upgrades</option><option value="untouched">No projects yet</option></select></label><label>Sort<select id="civicSort"><option value="active">Most active</option><option value="completed">Most developed</option><option value="name">Name A–Z</option></select></label></div><small id="civicCount"></small><div id="civicList"></div>'+btn('civicDashboardBack','Back to menu',true));
  function refresh(){
   const rows=civicDashboard(world,$('civicQuery').value,$('civicFilter').value,$('civicSort').value);
   $('civicCount').textContent=rows.length+' of '+all.length+' nations';
@@ -501,6 +518,7 @@ function civicDashboardMenu(){
  $('showCivicMap').onclick=()=>{setMapColorMode(settings.civicView?'political':'civic');focus=0;intervening=false;close();fullView();invalidate();save()};
  $('compareCivic').onclick=civicComparisonMenu;
  $('constructionQueue').onclick=civicConstructionMenu;
+ $('worldCivicHistory').onclick=()=>timelineMenu(null,'civic',civicDashboardMenu);
  $('civicDashboardBack').onclick=menu;refresh();
 }
 
