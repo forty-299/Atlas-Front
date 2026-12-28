@@ -276,3 +276,11 @@ body:not(.active) #signature{top:auto;bottom:calc(var(--bottom) + 18px);left:var
 #dialog #revoltSearch{display:block;width:100%;height:auto;min-height:42px;box-sizing:border-box;border:1px solid #587486;border-radius:7px;background:#102133;color:#edf4fb;padding:10px 12px;font:inherit;appearance:auto}
 
 .civilSides{display:grid;gap:6px}.civilSides>div{display:flex;align-items:center;gap:8px}.civilSides .flag{width:42px;height:28px}.civilMeter{height:11px;border:1px solid #aebdce;border-radius:5px;margin:8px 0}#civilList{display:grid;gap:6px;max-height:145px;overflow:auto}
+
+/* Civic project panels */
+.civicCards{display:grid;gap:10px;margin:12px 0}
+.civicCard{display:grid;gap:7px;padding:10px 12px;border:1px solid #54839c66;border-radius:12px;background:#16354733}
+.civicCard p{margin:0}
+.civicCard progress{width:100%;height:12px;accent-color:#6ccba1}
+.civicCard button{margin:0}
+#civicList{max-height:42vh;overflow:auto;display:grid;gap:5px}

@@ -1,7 +1,7 @@
 'use strict';
 // A world contains independent battlefields, each attached to its geographic coordinates.
 function freshWorld(){
-  return {time:0,owners:Object.fromEntries(powers.map(k=>[k,k])),wars:[],reports:[],serial:0,garrisons:{},provinceClaims:{},alliances:[],allianceNames:{},diplomaticEvents:[],bookmarks:[],observerNotes:[],nationColors:{},nationNames:{},treasuries:{},revolts:freshRevolts(),ai:freshAI()};
+  return {time:0,owners:Object.fromEntries(powers.map(k=>[k,k])),wars:[],reports:[],serial:0,garrisons:{},provinceClaims:{},alliances:[],allianceNames:{},diplomaticEvents:[],bookmarks:[],observerNotes:[],nationColors:{},nationNames:{},treasuries:{},civic:{},revolts:freshRevolts(),ai:freshAI()};
 }
 // The source country polygons remain immutable. Political identities are
 // sovereign owners, and all their territories form one contiguous or
@@ -22,6 +22,7 @@ function normalizeOwners(world){
   world.bookmarks=observerBookmarks(world);
   world.nationColors=normalizedNationColors(world);
   world.nationNames=normalizedNationNames(world);
+  world.civic=normalizeCivic(world);
   world.revolts=normalizedRevolts(world);
   normalizeProvinceClaims(world);
 }
@@ -501,13 +502,91 @@ function transferTreasury(world,from,to,value){
  diplomaticEvent(world,'transfer',[a,b],{amount,fromBefore,toBefore,fromAfter,toAfter});
  return '';
 }
+// Civilian development is a fictional, observer-driven economy, entirely
+// independent of battle logic, territory scoring, unit production and AI.
+const CIVIC_TYPES={
+ library:{label:'Libraries',cost:140,duration:16},
+ park:{label:'Public parks',cost:100,duration:12},
+ clinic:{label:'Community clinics',cost:200,duration:22}
+};
+const MAX_CIVIC_LEVEL=5;
+function civicType(type){return Object.hasOwn(CIVIC_TYPES,type)?CIVIC_TYPES[type]:null;}
+function civicProfile(world,key){
+ const root=sovereign(world,key),raw=world.civic?.[root],levels={},projects={};
+ for(const type of Object.keys(CIVIC_TYPES)){
+  const level=raw?.levels?.[type],p=raw?.projects?.[type],def=civicType(type);
+  levels[type]=Number.isInteger(level)&&level>=0&&level<=MAX_CIVIC_LEVEL?level:0;
+  if(levels[type]<MAX_CIVIC_LEVEL&&p&&p.level===levels[type]+1&&p.cost===def.cost*p.level&&Number.isFinite(p.start)&&p.start>=0&&p.start<=world.time&&p.finish===p.start+def.duration*p.level)projects[type]={level:p.level,cost:p.cost,start:p.start,finish:p.finish};
+ }
+ return {levels,projects};
+}
+function normalizeCivic(world){
+ const out={};
+ for(const key of Object.keys(world.civic||{}))if(powers.includes(key)&&sovereign(world,key)===key){
+  const row=civicProfile(world,key);
+  if(Object.values(row.levels).some(Boolean)||Object.keys(row.projects).length)out[key]=row;
+ }
+ return out;
+}
+function civicStats(world,key){
+ const r=civicProfile(world,key);
+ return {...r,completed:Object.values(r.levels).reduce((a,b)=>a+b,0),active:Object.keys(r.projects).length};
+}
+function civicPreview(world,key,type){
+ const root=sovereign(world,key),def=civicType(type);
+ if(!root||!powers.includes(root)||!def)return {error:'Choose a nation and civic project.'};
+ const row=civicProfile(world,root),level=row.levels[type]+1;
+ if(row.projects[type])return {error:'This project is already under construction.'};
+ if(level>MAX_CIVIC_LEVEL)return {error:'Maximum development level reached.'};
+ const cost=def.cost*level,duration=def.duration*level,balance=treasury(world,root);
+ if(!Number.isSafeInteger(balance)||balance<cost||balance>MAX_CREDITS)return {error:'Not enough valid fictional credits.'};
+ return {root,type,level,cost,duration,before:balance,after:balance-cost};
+}
+function startCivicProject(world,key,type){
+ const r=civicPreview(world,key,type);if(r.error)return r.error;
+ const row=civicProfile(world,r.root);
+ row.projects[type]={level:r.level,cost:r.cost,start:world.time,finish:world.time+r.duration};
+ world.civic??={};world.civic[r.root]=row;
+ world.treasuries??={};world.treasuries[r.root]=r.after;
+ diplomaticEvent(world,'civic-start',[r.root],{project:type,level:r.level,amount:r.cost});
+ return '';
+}
+function civicProgress(world,p){return Math.max(0,Math.min(1,(world.time-p.start)/(p.finish-p.start)));}
+function civicRefund(world,p){return Math.max(0,Math.floor(p.cost*(1-civicProgress(world,p))+1e-8));}
+function cancelCivicProject(world,key,type){
+ const root=sovereign(world,key);if(!root||!civicType(type))return 'Choose an active project.';
+ const row=civicProfile(world,root),p=row.projects[type];if(!p||world.time+1e-8>=p.finish)return 'This project is no longer under construction.';
+ const refund=civicRefund(world,p),balance=treasury(world,root);
+ if(!Number.isSafeInteger(balance)||balance<0||balance+refund>MAX_CREDITS)return 'The treasury cannot hold this refund.';
+ delete row.projects[type];if(Object.values(row.levels).some(Boolean)||Object.keys(row.projects).length)world.civic[root]=row;else delete world.civic[root];world.treasuries??={};world.treasuries[root]=balance+refund;
+ diplomaticEvent(world,'civic-cancel',[root],{project:type,level:p.level,amount:refund});
+ return '';
+}
+function tickCivic(world){
+ let changed=false;
+ for(const [key,row] of Object.entries(world.civic||{})){
+  if(!Object.keys(row.projects).length)continue;
+  if(sovereign(world,key)!==key){delete world.civic[key];continue;}
+  for(const [type,p] of Object.entries(row.projects))if(world.time+1e-8>=p.finish){
+   row.levels[type]=p.level;delete row.projects[type];
+   diplomaticEvent(world,'civic-complete',[key],{project:type,level:p.level,amount:p.cost,completedAt:p.finish});changed=true;
+  }
+ }
+ return changed;
+}
+function civicDashboard(world,query='',status='all',sort='active'){
+ const rows=nationLedger(world).map(r=>({...r,...civicStats(world,r.key)}));
+ const q=query.trim().toLowerCase();
+ return rows.filter(r=>(!q||[r.key,r.name,r.originalName,r.capital].join(' ').toLowerCase().includes(q))&&(status==='all'||(status==='active'?r.active>0:status==='completed'?r.completed>0:!r.active&&!r.completed))).sort((a,b)=>(sort==='active'?b.active-a.active||b.completed-a.completed:sort==='completed'?b.completed-a.completed||b.active-a.active:0)||a.name.localeCompare(b.name));
+}
+
 function diplomaticEvent(world,kind,codes,details={}){
   world.diplomaticEvents??=[];
   world.diplomaticEvents.unshift({kind,codes:[...codes],time:world.time,...details});
   if(world.diplomaticEvents.length>96)world.diplomaticEvents.length=96;
 }
 // Read-only view: identities are the historical country codes, not today's owners.
-const diplomacyCategories={alliance:['alliance','leave','alliance-name'],economy:['money','transfer'],conflict:['justify','cancel','ai-war','war','peace','annexation','province-settlement'],revolt:['revolt-independence','revolt-government','civil-start','civil-end']};
+const diplomacyCategories={alliance:['alliance','leave','alliance-name'],economy:['money','transfer'],civic:['civic-start','civic-cancel','civic-complete'],conflict:['justify','cancel','ai-war','war','peace','annexation','province-settlement'],revolt:['revolt-independence','revolt-government','civil-start','civil-end']};
 function diplomacyHistory(world,key=null,category='all'){
   const kinds=diplomacyCategories[category];
   return (world.diplomaticEvents||[]).filter(e=>
@@ -1037,9 +1116,9 @@ function runWorld(world,onEnd,autonomous=false){
     const s=world.wars[j];stepFront(s);
     if(s.win!==-1){const result=resolveConflict(world,s);if(onEnd)onEnd(result)}
   }
-  const civil=civilTick(world);
-  if(!autonomous)return civil;
-  const change=npcTick(world),revolt=revoltTick(world);return change||revolt||civil;
+  const civil=civilTick(world),civic=tickCivic(world);
+  if(!autonomous)return civil||civic;
+  const change=npcTick(world),revolt=revoltTick(world);return change||revolt||civil||civic;
 }
 function cleanUnit({goal,...unit}){return unit}
 const keepFields=['id','codes','territories','density','seed','rng','time','ticks','serial','cool','captured','kills','rally','towns','totals','nextPlan','peak','rate','unitLimit','worldTransfers'];
