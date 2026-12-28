@@ -474,6 +474,19 @@ function diplomacyHistory(world,key=null,category='all'){
     (!key||e.codes.includes(key)||e.affected?.includes(key))&&
     (!kinds||kinds.includes(e.kind)));
 }
+// Search the rendered descriptions and historical country identifiers.
+function diplomacyMatches(events,query='',order='newest',describe=e=>e.kind){
+ const terms=String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
+ const rows=events.filter(e=>{
+  const codes=[...e.codes,...(e.affected||[])];
+  const hay=[describe(e),e.kind,...codes.flatMap(k=>[k,atlas[k]?.name||''])].join(' ').toLowerCase();
+  return terms.every(t=>hay.includes(t));
+ });
+ return order==='oldest'?rows.slice().reverse():rows;
+}
+function diplomacyExportText(events,formatTime,describe){
+ return 'Atlas Front — Filtered diplomacy timeline\n\n'+events.map(e=>'World time '+formatTime(e.time)+'\n'+describe(e)).join('\n\n---\n\n')+'\n';
+}
 function canAlly(world,a,b){
   a=sovereign(world,a);b=sovereign(world,b);
   if(!a||!b||a===b)return 'Choose two different countries';

@@ -251,13 +251,19 @@ function ledgerMenu(bookmarksOnly=false){
 }
 function timelineMenu(key=null){
   pop(key?name(key)+' · Timeline':'Diplomacy timeline',
-    '<p>Recent political events, newest first. The last 96 events are saved with your world.</p>'+
-    '<label>Event category<select id="eventCategory"><option value="all">All events</option><option value="alliance">Alliances</option><option value="economy">Treasury</option><option value="conflict">Conflict and peace</option><option value="revolt">Revolts</option></select></label>'+
+    '<p>Search and export the last 96 political events saved with your world. Filters never alter history.</p>'+
+    '<input id="timelineQuery" type="search" placeholder="Country, alliance, event or name" aria-label="Search diplomacy events" autocomplete="off">'+
+    '<div class="ledgerFilters"><label>Event category<select id="eventCategory"><option value="all">All events</option><option value="alliance">Alliances</option><option value="economy">Treasury</option><option value="conflict">Conflict and peace</option><option value="revolt">Revolts</option></select></label>'+
+    '<label>Sort by<select id="timelineOrder"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label></div>'+
     '<small id="eventCount" role="status"></small><div id="timelineList" aria-label="Diplomacy events"></div>'+
+    btn('timelineExport','Export matching events')+'<small id="timelineStatus" role="status"></small>'+
     btn('timelineBack',key?'Back to country':'Back to world history',true));
+  const matches=()=>diplomacyMatches(diplomacyHistory(world,key,$('eventCategory').value),$('timelineQuery').value,$('timelineOrder').value,eventText);
   const render=()=>{
-    const category=$('eventCategory').value,events=diplomacyHistory(world,key,category);
-    $('eventCount').textContent=events.length+' matching event'+(events.length===1?'':'s');
+    const events=matches(),total=diplomacyHistory(world,key).length;
+    $('eventCount').textContent=events.length+' of '+total+' events';
+    $('timelineExport').disabled=!events.length;
+    $('timelineStatus').textContent='';
     const rows=events.map(e=>{
       const row=document.createElement('article');row.className='timelineEvent';
       const time=document.createElement('time');time.textContent=fmt(e.time);
@@ -267,7 +273,13 @@ function timelineMenu(key=null){
     if(!rows.length){const empty=document.createElement('p');empty.textContent='No matching events yet.';rows.push(empty)}
     $('timelineList').replaceChildren(...rows);$('timelineList').scrollTop=0;
   };
-  $('eventCategory').onchange=render;
+  $('eventCategory').onchange=render;$('timelineQuery').oninput=render;$('timelineOrder').onchange=render;
+  $('timelineExport').onclick=()=>{
+    const events=matches();if(!events.length)return;
+    const url=URL.createObjectURL(new Blob([diplomacyExportText(events,fmt,eventText)],{type:'text/plain;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='Atlas-Front-Diplomacy-Timeline.txt';document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);$('timelineStatus').textContent=events.length+' matching events exported.';
+  };
   $('timelineBack').onclick=()=>key?inspectNation(key):warsMenu();
   render();
 }
