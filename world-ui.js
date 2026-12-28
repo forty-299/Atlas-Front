@@ -3,7 +3,7 @@ const $=k=>document.getElementById(k),WORLD_SAVE='forty.world.sandbox.1',speeds=
 let world=freshWorld(),picks=[null,null],next=0,focus=0,team=0,tool=7,speed=1,playing=true,modal=false,saveOK=true;
 let intervening=false,peaceTool=null,diplomacyTarget=null;
 let lastSave=0,lastUI=0,lastTick=performance.now(),lag=0,toastId,drawNext=true,needSave=false;
-let settings={labels:true,cities:true,provinces:true,grid:true,follow:true,allianceView:false,allianceLabels:false,treasuryView:false,civicView:false,density:.64,rate:1,sound:true};
+let settings={labels:true,cities:true,capitalCitiesOnly:false,cityMarkersOnly:false,provinces:true,grid:true,follow:true,allianceView:false,allianceLabels:false,treasuryView:false,civicView:false,density:.64,rate:1,sound:true};
 const worldNames=[...names,'Bomber'];
 const current=()=>world.wars.find(s=>s.id===focus);
 const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
@@ -23,7 +23,7 @@ function save(){
 function load(){
   try{
     let data=JSON.parse(localStorage.getItem(WORLD_SAVE));if(!data)return false;
-    world=unpackWorld(data.world);playing=false;settings={...settings,...data.settings};if(settings.civicView===true){settings.treasuryView=false;settings.allianceView=false}else{settings.civicView=false;if(settings.treasuryView)settings.allianceView=false;}delete settings.quickStart;speed=data.speed;focus=data.focus;team=data.team;tool=data.tool;
+    world=unpackWorld(data.world);playing=false;settings={...settings,...data.settings};settings.capitalCitiesOnly=settings.capitalCitiesOnly===true;settings.cityMarkersOnly=settings.cityMarkersOnly===true;if(settings.civicView===true){settings.treasuryView=false;settings.allianceView=false}else{settings.civicView=false;if(settings.treasuryView)settings.allianceView=false;}delete settings.quickStart;speed=data.speed;focus=data.focus;team=data.team;tool=data.tool;
     next=data.next;picks=(data.picks||[null,null]).map(k=>k?owner(k):null);picks[1]=null;
     if(data.global)return false;
     view=data.view;return true;
@@ -951,7 +951,7 @@ function guide(){
   $('gotIt').onclick=close;
 }
 function options(layers=false){
-  const list=[['labels','Country and ocean names'],['cities','City names'],['provinces','Province borders'],['grid','Ocean grid']];
+  const list=[['labels','Country and ocean names'],['cities','City markers and names'],['capitalCitiesOnly','Capital / primary cities only'],['cityMarkersOnly','City markers without names'],['provinces','Province borders'],['grid','Ocean grid']];
   if(layers)list.push(['allianceLabels','Alliance name badges (alliance map)']);
   if(!layers)list.push(['follow','Zoom to new wars'],['sound','Sound effects']);
   // Use unique settings IDs: the persistent time-speed button already owns "rate".
