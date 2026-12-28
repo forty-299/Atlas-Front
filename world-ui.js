@@ -858,11 +858,50 @@ function revoltMenu(selected=null){
  $('revoltHistory').onclick=()=>{timelineMenu();$('eventCategory').value='revolt';$('eventCategory').onchange();};
  $('revoltBack').onclick=()=>selected?inspectNation(selected):menu();
 }
+// Named geographic camera bookmarks are independent of the political simulation.
+const MAP_VIEWS_KEY=WORLD_SAVE+'.map-views.1';
+function cleanMapViews(raw){
+ if(!Array.isArray(raw))return [];
+ return raw.filter(v=>v&&typeof v.label==='string'&&v.label.trim()&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.k)&&v.k>0)
+ .slice(0,12).map(v=>({label:v.label.trim().slice(0,60),x:Math.max(-180,Math.min(180,v.x)),y:Math.max(-117,Math.min(75,v.y)),k:Math.max(.1,Math.min(1500,v.k)),global:v.global===true}));
+}
+function readMapViews(){try{return cleanMapViews(JSON.parse(localStorage.getItem(MAP_VIEWS_KEY)))}catch{return []}}
+function writeMapViews(rows){try{localStorage.setItem(MAP_VIEWS_KEY,JSON.stringify(cleanMapViews(rows)));return true}catch{return false}}
+function mapViewsMenu(message=''){
+ const rows=readMapViews();
+ pop('Saved map views','<p>Keep up to 12 named camera positions and zoom levels in this browser, independent of your world, checkpoints and nation bookmarks.</p><label>View name<input type="text" id="mapViewName" maxlength="60" placeholder="e.g. Mediterranean" autocomplete="off"></label>'+btn('saveMapView','Save current view',true)+'<p id="mapViewStatus" role="status"></p><div id="mapViewList"></div>'+btn('mapViewBack','Back to menu'));
+ $('mapViewStatus').textContent=message;
+ $('saveMapView').disabled=rows.length>=12;
+ if(rows.length>=12)$('mapViewStatus').textContent='12 views saved. Remove one to add another.';
+ $('saveMapView').onclick=()=>{
+  const label=$('mapViewName').value.trim().slice(0,60);
+  if(!label){$('mapViewStatus').textContent='Enter a name first.';$('mapViewName').focus();return}
+  if(rows.length>=12)return;
+  if(!writeMapViews([...rows,{label,x:view.x,y:view.y,k:view.k,global:view.k<=fitZoom*1.01}])){$('mapViewStatus').textContent='Unable to save in this browser.';return}
+  mapViewsMenu('Saved '+label+'.');
+ };
+ const list=$('mapViewList');
+ for(const [i,r] of rows.entries()){
+  const section=document.createElement('section');section.className='allianceCard';
+  const title=document.createElement('h3');title.textContent=r.label;
+  const info=document.createElement('p');info.textContent='Zoom '+r.k.toFixed(1)+'× · '+r.x.toFixed(2)+', '+r.y.toFixed(2);
+  const actions=document.createElement('div');actions.className='checkpointButtons';
+  const open=document.createElement('button');open.className='primary';open.textContent='Open view';open.onclick=()=>{
+    focus=0;intervening=false;clearChoice();close();refreshArea();if(r.global)fullView();else{view={x:r.x,y:r.y,k:r.k};boundView();}invalidate();save();notify('Opened '+r.label);
+  };
+  const remove=document.createElement('button');remove.textContent='Remove';remove.onclick=()=>{
+   if(writeMapViews(rows.filter((_,n)=>n!==i)))mapViewsMenu('Removed '+r.label+'.');else $('mapViewStatus').textContent='Unable to remove in this browser.';
+  };
+  actions.append(open,remove);section.append(title,info,actions);list.append(section);
+ }
+ if(!rows.length){const p=document.createElement('p');p.textContent='No map views saved yet.';list.append(p);}
+ $('mapViewBack').onclick=menu;
+}
 function menu(){
-  pop('Atlas Front',btn('stay','Back to map',true)+btn('newBattle','Diplomacy')+btn('list','World history')+btn('menuAlliances','Alliances')+btn('nationLedger','Nation ledger')+btn('menuCities','Find a city')+btn('menuCivic','World development')+btn('menuBookmarks','★ Bookmarks · '+observerBookmarks(world).length)+btn('menuJournal','Observer journal · '+observerNotes(world).length)+btn('menuRevolts','Revolts · '+Object.keys(world.revolts.civil||{}).length+' active')+btn('modes','Game modes')+btn('guide','How to play')+btn('options','Settings')+btn('checkpoints','World checkpoints')+btn('fresh','Reset world')+
+  pop('Atlas Front',btn('stay','Back to map',true)+btn('newBattle','Diplomacy')+btn('list','World history')+btn('menuAlliances','Alliances')+btn('nationLedger','Nation ledger')+btn('menuCities','Find a city')+btn('menuViews','Saved map views')+btn('menuCivic','World development')+btn('menuBookmarks','★ Bookmarks · '+observerBookmarks(world).length)+btn('menuJournal','Observer journal · '+observerNotes(world).length)+btn('menuRevolts','Revolts · '+Object.keys(world.revolts.civil||{}).length+' active')+btn('modes','Game modes')+btn('guide','How to play')+btn('options','Settings')+btn('checkpoints','World checkpoints')+btn('fresh','Reset world')+
   '<small>'+(saveOK?'Your world saves automatically in this browser.':'Storage unavailable. Keep this tab open to continue.')+'</small>');
   $('stay').onclick=close;$('newBattle').onclick=()=>{close();overview()};
-  $('list').onclick=warsMenu;$('menuAlliances').onclick=allianceMenu;$('nationLedger').onclick=()=>ledgerMenu();$('menuCities').onclick=cityMenu;$('menuCivic').onclick=civicDashboardMenu;$('menuBookmarks').onclick=()=>ledgerMenu(true);$('menuJournal').onclick=()=>journalMenu();$('menuRevolts').onclick=()=>revoltMenu();$('modes').onclick=modes;$('guide').onclick=guide;$('options').onclick=()=>options();$('checkpoints').onclick=()=>checkpointsMenu();
+  $('list').onclick=warsMenu;$('menuAlliances').onclick=allianceMenu;$('nationLedger').onclick=()=>ledgerMenu();$('menuCities').onclick=cityMenu;$('menuViews').onclick=()=>mapViewsMenu();$('menuCivic').onclick=civicDashboardMenu;$('menuBookmarks').onclick=()=>ledgerMenu(true);$('menuJournal').onclick=()=>journalMenu();$('menuRevolts').onclick=()=>revoltMenu();$('modes').onclick=modes;$('guide').onclick=guide;$('options').onclick=()=>options();$('checkpoints').onclick=()=>checkpointsMenu();
   $('fresh').onclick=()=>{pop('Reset world?','<p>This clears alliances, revolts and generated flags, bookmarks, observer notes, civic projects and upgrades, diplomatic history, wars, saved troops and forts, results and territory changes on this world map. Your other modes are unaffected.</p>'+btn('cancel','Keep this world',true)+btn('confirm','Reset world'));
     $('cancel').onclick=close;$('confirm').onclick=()=>{playing=true;world=freshWorld();focus=0;close();overview()}};
 }
