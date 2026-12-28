@@ -63,9 +63,29 @@ function paintLakes(g,k){
   g.fillStyle='#173d57';g.fill(visibleLakes,'evenodd');
   g.strokeStyle='#68a2bf50';g.lineWidth=.75/k;g.stroke(visibleLakes);
 }
+// Display-only spatial index. Keep the original cartographic priority order
+// so equal-distance label suppression and all surviving markers stay identical.
+let cityPlaceIndexSource=null,cityPlaceIndex=[];
+function cityPlacesInRect(places,x0,y0,x1,y1){
+ if(cityPlaceIndexSource!==places){
+  cityPlaceIndexSource=places;
+  cityPlaceIndex=places.map((row,i)=>({row,i,x:row[2]})).sort((a,b)=>a.x-b.x||a.i-b.i);
+ }
+ function lower(x){let a=0,b=cityPlaceIndex.length;while(a<b){const m=(a+b)>>>1;if(cityPlaceIndex[m].x<x)a=m+1;else b=m;}return a;}
+ const first=lower(x0),last=lower(x1),matches=[];
+ for(let i=first;i<last;i++){const p=cityPlaceIndex[i],y=p.row[3];if(y>=y0&&y<=y1)matches.push(p);}
+ // Final toPixel/fits clipping uses the prior exact screen-space conditions.
+ matches.sort((a,b)=>a.i-b.i);return matches.map(p=>p.row);
+}
 function drawExtraCities(g,k){
   if(!settings.cities||settings.capitalCitiesOnly===true||k<35)return;
-  for(const [code,name,x,y,rank] of mapPlaces){
+  // Expand the same 30px screen margin conservatively; final fits() stays unchanged.
+  let places=mapPlaces;
+  if(places.length>256&&k===view.k&&Number.isFinite(W)&&Number.isFinite(H)){
+    const [x0,y0]=toMap(-30.01,-30.01),[x1,y1]=toMap(W+30.01,H+30.01);
+    places=cityPlacesInRect(places,x0,y0,x1,y1);
+  }
+  for(const [code,name,x,y,rank] of places){
     if(rank>5&&k<90||rank>7&&k<160)continue;
     const [a,b]=toPixel(x,y);if(!fits(a,b)||warAt(world,code))continue;
     const markers=settings.cityMarkersOnly===true,width=markers?8:name.length*6+6;
