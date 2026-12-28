@@ -422,7 +422,7 @@ function inspectNation(key){
     (!battle?btn('nationWar','Declare war',true):btn('nationPeace','Make peace',true)+btn('nationObserve','Observe war'))+
     btn('nationRevolt',civil?'View civil war':'Revolts and flags')+btn('nationAlliance','Form / join alliance')+(group?btn('nationLeave','Leave alliance'):'')+
     btn('nationForces',battle?'Place spawners':'Standing forces · '+counts[1]+' units')+
-    btn('nationBookmark',bookmarked?'★ Remove bookmark':'☆ Bookmark nation')+btn('nationRelations','Diplomatic relations')+btn('nationRegions','Settled regions · '+claimedProvinces(world,key).length)+btn('nationHistory','Diplomatic timeline · '+diplomacyHistory(world,key).length)+btn('nationCenter','Center country')+btn('nationBack','Close'));
+    btn('nationBookmark',bookmarked?'★ Remove bookmark':'☆ Bookmark nation')+btn('nationRelations','Diplomatic relations')+btn('nationRegions','Settled regions · '+settledRegionRows(world,key).length)+btn('nationHistory','Diplomatic timeline · '+diplomacyHistory(world,key).length)+btn('nationCenter','Center country')+btn('nationBack','Close'));
   $('nationName').onclick=()=>nationNameMenu(key);
   $('nationColor').onclick=()=>nationColorMenu(key);
   $('nationTransfer').onclick=()=>transferMenu(key);
@@ -443,11 +443,37 @@ function inspectNation(key){
   $('nationBack').onclick=close;
 }
 function settledRegionsMenu(key){
-  const list=claimedProvinces(world,key);
-  pop(name(key)+' · Settled regions','<p>These map regions were transferred by previous fictional peace settlements. The original country can remain independent.</p>'+
-    (list.map(id=>'<p class="report">'+escapeLabel(provinceLabel(id))+' · '+escapeLabel(atlas[provinceRows()[id][0]]?.name||provinceRows()[id][0])+'</p>').join('')||'<p>No acquired regions.</p>')+
-    btn('regionBack','Back to country',true));
-  $('regionBack').onclick=()=>inspectNation(key);
+ const rows=settledRegionRows(world,key),gained=rows.filter(r=>r.direction==='gained').length,lost=rows.length-gained;
+ pop(name(key)+' · Settled regions','<p>'+gained+' gained · '+lost+' transferred away. Browse current map ownership; this does not change the world.</p>'+
+  '<input id="regionQuery" type="search" placeholder="Region or country" aria-label="Search settled regions" autocomplete="off">'+
+  '<div class="ledgerFilters"><label>Status<select id="regionDirection"><option value="all">All transfers</option><option value="gained">Gained by this nation</option><option value="lost">Transferred away</option></select></label>'+
+  '<label>Sort by<select id="regionOrder"><option value="name">Region name</option><option value="country">Original country</option><option value="owner">Current owner</option></select></label></div>'+
+  '<small id="regionCount" role="status"></small><div id="regionList" aria-label="Settled regions results" style="max-height:min(45vh,360px);overflow:auto;display:flex;flex-direction:column;gap:5px"></div>'+btn('regionBack','Back to country',true));
+ function refresh(){
+  const items=settledRegionFilter(world,rows,$('regionQuery').value,$('regionDirection').value,$('regionOrder').value);
+  $('regionCount').textContent=items.length+' of '+rows.length+' regions';
+  const entries=items.map(r=>{
+   const row=document.createElement('button');row.type='button';row.className='ledgerRow';row.dataset.regionId=r.id;
+   row.style.gridTemplateColumns='32px minmax(0,1fr)';row.title='Show '+r.label+' on map';
+   const flag=document.createElement('span');flag.innerHTML=worldFlag(r.current);
+   const ident=document.createElement('span');ident.className='ledgerIdentity';
+   const title=document.createElement('strong'),sub=document.createElement('small');
+   title.textContent=r.label;sub.textContent=(r.direction==='gained'?'Gained':'Transferred away')+' · '+(atlas[r.origin]?.name||r.origin)+' → '+name(r.current);
+   ident.append(title,sub);row.append(flag,ident);return row;
+  });
+  if(!entries.length){const p=document.createElement('p');p.textContent=rows.length?'No regions match.':'No region transfers are currently recorded for this nation.';entries.push(p);}
+  $('regionList').replaceChildren(...entries);$('regionList').scrollTop=0;
+ }
+ $('regionQuery').oninput=refresh;$('regionDirection').onchange=refresh;$('regionOrder').onchange=refresh;
+ $('regionList').onclick=e=>{
+  const item=e.target.closest('[data-region-id]');if(!item)return;
+  const row=rows.find(r=>r.id===item.dataset.regionId);if(!row)return;
+  const shape=provinceRows()[row.id]?.[2];if(!shape?.length)return;
+  const boxes=shape.map(bounds).sort((a,b)=>(b.c-b.a)*(b.d-b.b)-(a.c-a.a)*(a.d-a.b));
+  const box=boxes[0];if(!box||![box.a,box.b,box.c,box.d].every(Number.isFinite))return;
+  setMapColorMode('political');close();frameBox(box.a,box.b,box.c,box.d);invalidate();save();notify(row.label+' · '+name(row.current));
+ };
+ $('regionBack').onclick=()=>inspectNation(key);refresh();
 }
 function startTarget(key,kind){
   picks=[key,null];next=1;diplomacyTarget={key,kind};close();hud();invalidate();save();

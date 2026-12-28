@@ -233,6 +233,28 @@ function claimedProvinces(world,key=null){
  return Object.keys(world.provinceClaims||{}).filter(id=>rows[id]&&(!root||provinceOwner(world,id)===root));
 }
 const provinceLabel=id=>provinceRows()[id]?.[1]||id;
+
+// Observer-only inventory of current region transfers. No changes to ownership.
+function settledRegionRows(world,key){
+ const root=sovereign(world,key),rows=provinceRows();if(!root)return [];
+ const out=[];
+ for(const id of claimedProvinces(world)){
+  const row=rows[id],current=provinceOwner(world,id),original=sovereign(world,row[0]);
+  const direction=current===root?'gained':original===root?'lost':null;
+  if(!direction)continue;
+  out.push({id,label:provinceLabel(id),origin:row[0],current,direction});
+ }
+ return out;
+}
+function settledRegionFilter(world,rows,query='',direction='all',order='name'){
+ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const terms=norm(query).trim().split(/\s+/).filter(Boolean);
+ const label=k=>displayNationName(world,k);
+ const filtered=rows.filter(r=>(direction==='all'||r.direction===direction)&&terms.every(t=>norm([r.label,r.id,r.origin,r.current,atlas[r.origin]?.name,atlas[r.current]?.name,label(r.origin),label(r.current)].join(' ')).includes(t)));
+ const compare=(a,b)=>a.label.localeCompare(b.label)||a.id.localeCompare(b.id);
+ return filtered.sort(order==='country'?(a,b)=>label(a.origin).localeCompare(label(b.origin))||compare(a,b):order==='owner'?(a,b)=>label(a.current).localeCompare(label(b.current))||compare(a,b):compare);
+}
+
 const provinceGeometry=new Map();
 function provinceContains(id,x,y){
  const row=provinceRows()[id];if(!row)return false;
