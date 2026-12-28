@@ -43,3 +43,11 @@
 #fortyOpening .fo-route progress::-webkit-progress-value{background:linear-gradient(90deg,#4787b7,#95ffda)}
 #fortyOpening #fortySkip:focus:not(:focus-visible){outline:none}
 @media(max-width:540px){#fortyOpening .fo-route label{padding-right:38px}}
+/* Studio radar */
+#fortyOpening .fo-stage{width:min(64vw,40vh,284px);isolation:auto;margin-bottom:1vh}
+#fortyOpening .fo-shape{display:block;inset:0;border:1px solid #83e5d785;box-shadow:0 0 32px #38eece24;mask-image:radial-gradient(circle,transparent 52%,black 64%)}
+#fortyOpening .fo-logo{width:94%;height:auto;mix-blend-mode:screen;animation:none;box-shadow:none;filter:contrast(1.42)}
+#fortyOpening .fo-stage::after{content:"";position:absolute;inset:-4%;border-radius:50%;border:1px dashed #89e2d552;pointer-events:none}
+@media(max-height:480px){#fortyOpening .fo-stage{width:min(48vw,36vh)}}
+
+#fortyOpening .fo-stage{background:radial-gradient(circle,#091b2c 48%,#102a3c 69%,transparent 70%);mix-blend-mode:normal} #fortyOpening .fo-logo{width:86%;border-radius:0;clip-path:circle(56% at center)}
