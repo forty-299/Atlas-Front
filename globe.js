@@ -384,6 +384,16 @@ function journalMatches(notes,query='',order='newest'){
 function journalExportText(notes,formatTime){
  return 'Atlas Front — Observer journal\n\n'+notes.map(n=>'World time '+formatTime(n.time)+'\n'+n.text).join('\n\n---\n\n')+'\n';
 }
+// Spreadsheet export: preserve order and quote every text cell. Prefix an
+// apostrophe on formula-like input, so notes remain literal spreadsheet text.
+function journalExportCsv(notes,formatTime){
+ const cell=value=>{
+  let s=String(value);
+  if(/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/u.test(s))s="'"+s;
+  return '"'+s.replace(/"/g,'""')+'"';
+ };
+ return 'world_time,display_time,note\r\n'+notes.map(n=>[n.time,formatTime(n.time),n.text].map(cell).join(',')).join('\r\n')+(notes.length?'\r\n':'');
+}
 function appendObserverNote(world,text){
  const notes=observerNotes(world);
  if(typeof text!=='string'||!text.trim()||text.length>MAX_OBSERVER_NOTE_LENGTH)return 'Write 1–400 characters.';
