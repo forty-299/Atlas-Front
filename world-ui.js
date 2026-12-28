@@ -29,7 +29,13 @@ function load(){
     view=data.view;return true;
   }catch{world=freshWorld();focus=0;picks=[null,null];return false}
 }
-let treasurySignature='',legendMode='';
+let treasurySignature='',legendMode='',hoverPoint=null;
+// Civic-only map readout uses validated fictional game state and sovereign aliases.
+function civicPeekText(w,key){
+ const root=sovereign(w,key);if(!root||!powers.includes(root))return '';
+ const v=civicStats(w,root);
+ return displayNationName(w,root)+'\n'+v.completed+' / 15 completed · '+v.active+' building\nLibraries '+v.levels.library+'/5 · Parks '+v.levels.park+'/5 · Clinics '+v.levels.clinic+'/5';
+}
 function mapColorMode(){return settings.civicView?'civic':settings.treasuryView?'treasury':settings.allianceView?'alliance':'political';}
 function setMapColorMode(mode){
  settings.treasuryView=mode==='treasury';settings.allianceView=mode==='alliance';settings.civicView=mode==='civic';
@@ -67,7 +73,7 @@ function notify(message){
   toastId=setTimeout(()=>$('toast').hidden=true,2600);
 }
 function stats(){
-  refreshTreasuryMap();
+  refreshTreasuryMap();refreshHoveredNation();
   $('clock').textContent=fmt(world.time);
   $('warCount').textContent=world.wars.length+Object.keys(world.revolts.civil||{}).length;$('allianceCount').textContent=world.alliances.length;
   $('rate').textContent=speed+'×';
@@ -472,12 +478,14 @@ function inspectNation(key){
   const bookmarked=observerBookmarks(world).includes(key);
   const civil=civilForOwner(world,key),battle=warAt(world,key),group=allianceOf(world,key),counts=savedCounts(world,key)||[0,0],plan=world.ai.plans.find(p=>p.a===key);
   pop(name(key)+' · Politics','<div class="countrySummary">'+worldFlag(key)+'<div><strong>'+name(key)+'</strong><small>'+(nationNameOverride(world,key)?'Original: '+escapeLabel(atlas[key].name)+' · ':'')+(civil?'Civil war · '+Math.round(civil.support*100)+'% rebel support':battle?'At war':group?escapeLabel(allianceLabel(world,group)):'Independent · at peace')+' · '+territoriesOf(world,key).length+' territories</small></div></div>'+(plan?'<p>AI justification: '+name(plan.b)+' · '+Math.max(0,Math.ceil(plan.ready-world.time))+'s remaining</p>':'')+
+    (settings.civicView?'<p id="nationCivicPeek" style="white-space:pre-line;font-variant-numeric:tabular-nums"></p>':'')+
     '<label>Money (fictional credits)<input id="moneyValue" type="number" min="0" max="1000000000000" step="1" value="'+treasury(world,key)+'"></label>'+btn('setMoney','Set money')+btn('nationTransfer','Transfer credits')+btn('nationCivic','Civic development · '+civicStats(world,key).completed+'/15')+btn('nationName','Rename nation')+btn('nationColor','Map color · '+countryFill(key))+
     '<small class="label">Diplomatic actions</small>'+
     (!battle?btn('nationWar','Declare war',true):btn('nationPeace','Make peace',true)+btn('nationObserve','Observe war'))+
     btn('nationRevolt',civil?'View civil war':'Revolts and flags')+btn('nationAlliance','Form / join alliance')+(group?btn('nationLeave','Leave alliance'):'')+
     btn('nationForces',battle?'Place spawners':'Standing forces · '+counts[1]+' units')+
     btn('nationBookmark',bookmarked?'★ Remove bookmark':'☆ Bookmark nation')+btn('nationRelations','Diplomatic relations')+btn('nationRegions','Settled regions · '+settledRegionRows(world,key).length)+btn('nationHistory','Diplomatic timeline · '+diplomacyHistory(world,key).length)+btn('nationCenter','Center country')+btn('nationBack','Close'));
+  if(settings.civicView&&$('nationCivicPeek'))$('nationCivicPeek').textContent=civicPeekText(world,key);
   $('nationName').onclick=()=>nationNameMenu(key);
   $('nationColor').onclick=()=>nationColorMenu(key);
   $('nationTransfer').onclick=()=>transferMenu(key);
@@ -835,7 +843,18 @@ $('peaceNow').onclick=()=>peaceDialog(current());$('intervene').onclick=()=>{int
 $('faster').onclick=$('rate').onclick=()=>changeSpeed(1);$('slower').onclick=()=>changeSpeed(-1);
 $('close').onclick=close;$('shade').onclick=e=>{if(e.target===$('shade'))close()};
 const touches=new Map();let drag=false,origin,hoverTime=0;
-function leave(){cursorKey='';$('hoverName').hidden=true;drawNext=true}
+function leave(){cursorKey='';hoverPoint=null;$('hoverName').hidden=true;drawNext=true}
+function refreshHoveredNation(){
+ const tag=$('hoverName');
+ if(tag.hidden||!hoverPoint||!cursorKey||modal||current())return;
+ const k=cursorKey,[x,y]=hoverPoint;
+ const text=peaceTool?.kind==='add'?'Place in '+fullName(k):settings.civicView&&!diplomacyTarget?(civicPeekText(world,k)||fullName(k)):fullName(k);
+ if(tag.textContent!==text)tag.textContent=text;
+ tag.style.whiteSpace='pre-line';tag.style.maxWidth='calc(100vw - 12px)';tag.style.overflowWrap='anywhere';
+ const left=Math.max(6,Math.min(x+12,W-tag.offsetWidth-6));
+ const top=Math.max(6,Math.min(y+15,innerHeight-tag.offsetHeight-6));
+ tag.style.left=left+'px';tag.style.top=top+'px';
+}
 cv.onpointerleave=leave;
 cv.onpointerdown=e=>{
   leave();cv.setPointerCapture(e.pointerId);origin=[e.clientX,e.clientY];
@@ -848,7 +867,7 @@ cv.onpointermove=e=>{
     hoverTime=performance.now();const k=regionAt(x,y,peaceTool?.kind==='add');cursorKey=k;
     const tag=$('hoverName');tag.hidden=!k||!!current();cv.style.cursor=peaceTool?.kind==='add'?(k?'crosshair':'not-allowed'):current()&&intervening?'crosshair':k?'pointer':'grab';
     if(!tag.hidden){
-      tag.textContent=peaceTool?.kind==='add'?'Place in '+fullName(k):fullName(k);tag.style.left=Math.min(x+12,W-tag.offsetWidth-6)+'px';tag.style.top=y+15+'px';
+      hoverPoint=[x,y];refreshHoveredNation();
     }
     drawNext=true;return;
   }
