@@ -552,12 +552,13 @@ function journalMenu(message='',query='',order='newest'){
    const card=document.createElement('section');card.className='journalCard';
    const stamp=document.createElement('small');stamp.textContent='World time '+fmt(n.time);
    const body=document.createElement('p');body.textContent=n.text;
+   const edit=document.createElement('button');edit.textContent='Edit note';edit.style.marginRight='6px';edit.onclick=()=>editJournalNote(n,search.value,sort.value);
    const remove=document.createElement('button');remove.textContent='Remove note';remove.onclick=()=>{
     const q=search.value,o=sort.value;
     pop('Remove this note?','<p>This deletes only the selected journal note.</p>'+btn('journalCancel','Keep note',true)+btn('journalConfirm','Remove note'));
     $('journalCancel').onclick=()=>journalMenu('',q,o);$('journalConfirm').onclick=()=>{removeObserverNote(world,n.index);save();journalMenu('Note removed.',q,o);};
    };
-   card.append(stamp,body,remove);list.append(card);
+   card.append(stamp,body,edit,remove);list.append(card);
   }
  }
  search.oninput=render;sort.onchange=render;render();
@@ -568,6 +569,22 @@ function journalMenu(message='',query='',order='newest'){
   setTimeout(()=>URL.revokeObjectURL(url),30000);$('journalStatus').textContent='Journal export created.';
  };
  $('journalBack').onclick=menu;
+}
+function editJournalNote(note,query,order){
+ pop('Edit observer note','<p>Original world time: <strong id="journalEditTime"></strong>. Editing does not change the world or this timestamp.</p><label for="journalEditText">Note<textarea id="journalEditText" maxlength="400" rows="4"></textarea></label><small id="journalEditLength"></small><p id="journalEditStatus" role="status"></p>'+btn('journalEditSave','Save edit',true)+btn('journalEditCancel','Cancel'));
+ const input=$('journalEditText'),apply=$('journalEditSave');
+ $('journalEditTime').textContent=fmt(note.time);input.value=note.text;
+ function validate(){
+  $('journalEditLength').textContent=input.value.length+' / 400 characters';
+  apply.disabled=!input.value.trim()||input.value.length>MAX_OBSERVER_NOTE_LENGTH||input.value.trim()===note.text.trim();
+ }
+ input.oninput=validate;validate();
+ $('journalEditCancel').onclick=()=>journalMenu('',query,order);
+ apply.onclick=()=>{
+  const problem=editObserverNote(world,note.index,input.value,note);
+  if(problem){$('journalEditStatus').textContent=problem;return;}
+  save();journalMenu('Note edited; original world time kept.',query,order);
+ };
 }
 function revoltMenu(selected=null){
  const r=world.revolts;

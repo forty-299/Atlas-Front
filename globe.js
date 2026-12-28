@@ -390,6 +390,14 @@ function appendObserverNote(world,text){
  if(notes.length>=MAX_OBSERVER_NOTES)return 'Journal is full. Remove a note before adding another.';
  notes.push({time:world.time,text:text.trim()});world.observerNotes=notes;return '';
 }
+// Edit only the selected entry; a stale list cannot overwrite a different
+// note after a checkpoint restore or a deletion. Keep its original world time.
+function editObserverNote(world,index,text,expected){
+ const notes=observerNotes(world),current=notes[index];
+ if(!Number.isInteger(index)||!current||!expected||current.time!==expected.time||current.text!==expected.text)return 'This note changed. Reopen the journal.';
+ if(typeof text!=='string'||!text.trim()||text.length>MAX_OBSERVER_NOTE_LENGTH)return 'Write 1–400 characters.';
+ notes[index]={time:current.time,text:text.trim()};world.observerNotes=notes;return '';
+}
 function removeObserverNote(world,index){
  const notes=observerNotes(world);
  if(!Number.isInteger(index)||index<0||index>=notes.length)return false;
