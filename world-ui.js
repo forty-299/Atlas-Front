@@ -550,24 +550,31 @@ function civicComparisonMenu(){
  $('civicCompareBack').onclick=civicDashboardMenu;refresh();
 }
 // A read-only schedule of actual funded civilian projects, not projected national data.
-function civicConstructionQueue(w,query=''){
+function civicConstructionQueue(w,query='',service='all',sort='soon'){
  const rows=[];
  for(const r of civicDashboard(w,query,'active','name')){
   for(const [type,p] of Object.entries(r.projects)){
-   if(p.finish<=w.time)continue;
+   if(p.finish<=w.time||(service!=='all'&&type!==service))continue;
    rows.push({key:r.key,name:r.name,type,label:CIVIC_TYPES[type].label,level:p.level,
     progress:Math.round(civicProgress(w,p)*100),remaining:p.finish-w.time,
     funded:p.cost,unspent:civicRefund(w,p)});
   }
  }
- return rows.sort((a,b)=>a.remaining-b.remaining||a.name.localeCompare(b.name)||a.type.localeCompare(b.type));
+ return rows.sort((a,b)=>(sort==='funded'?b.funded-a.funded:sort==='unspent'?b.unspent-a.unspent:sort==='name'?a.name.localeCompare(b.name):0)||a.remaining-b.remaining||a.name.localeCompare(b.name)||a.type.localeCompare(b.type));
 }
 function civicConstructionMenu(){
- pop('Construction queue','<p>Track funded civilian projects across the world, in order of completion. World time pauses in this panel.</p><input id="constructionQuery" type="search" placeholder="Find a country" aria-label="Find a country"><p id="constructionSummary" role="status"></p><div id="constructionRows" class="civicCards"></div>'+btn('constructionReturn','Return to running world',true)+btn('constructionBack','World development'));
+ pop('Construction queue','<p>Track funded civilian projects across the world. World time pauses in this panel.</p><input id="constructionQuery" type="search" placeholder="Find a country" aria-label="Find a country"><div class="ledgerFilters"><label>Service<select id="constructionService"><option value="all">All services</option>'+Object.entries(CIVIC_TYPES).map(([type,def])=>'<option value="'+type+'">'+escapeLabel(def.label)+'</option>').join('')+'</select></label><label>Sort<select id="constructionSort"><option value="soon">Finishes soonest</option><option value="funded">Most funded</option><option value="unspent">Most unspent</option><option value="name">Country A–Z</option></select></label></div><p id="constructionSummary" role="status"></p><small id="constructionPage" role="status"></small><div class="civicPager"><button type="button" id="constructionPrev">Previous page</button><button type="button" id="constructionNext">Next page</button></div><div id="constructionRows" class="civicCards"></div>'+btn('constructionReturn','Return to running world',true)+btn('constructionBack','World development'));
+ let rows=[],page=0;
  function refresh(){
-  const rows=civicConstructionQueue(world,$('constructionQuery').value);
-  $('constructionSummary').textContent=rows.length+' active projects · '+rows.reduce((n,r)=>n+r.funded,0).toLocaleString()+' credits funded · '+rows.reduce((n,r)=>n+r.unspent,0).toLocaleString()+' unspent (potential refund)';
-  const nodes=rows.map(r=>{
+  rows=civicConstructionQueue(world,$('constructionQuery').value,$('constructionService').value,$('constructionSort').value);
+  $('constructionSummary').textContent=rows.length+' matching projects · '+rows.reduce((n,r)=>n+r.funded,0).toLocaleString()+' credits funded · '+rows.reduce((n,r)=>n+r.unspent,0).toLocaleString()+' unspent (potential refund)';
+  page=0;renderPage();
+ }
+ function renderPage(){
+  const p=civicPage(rows,page);page=p.current;
+  $('constructionPage').textContent=p.total?p.first+'–'+p.last+' of '+p.total+' projects · page '+(page+1)+' / '+p.pages:'0 matching projects';
+  $('constructionPrev').disabled=page===0;$('constructionNext').disabled=page+1>=p.pages;
+  const nodes=p.rows.map(r=>{
    const card=document.createElement('section');card.className='civicCard';
    const title=document.createElement('strong');title.textContent=r.name+' · '+r.label+' level '+r.level;
    const progress=document.createElement('progress');progress.max=100;progress.value=r.progress;progress.setAttribute('aria-label',r.name+' '+r.label+' construction');
@@ -580,6 +587,9 @@ function civicConstructionMenu(){
   $('constructionRows').replaceChildren(...nodes);
  }
  $('constructionQuery').oninput=refresh;
+ $('constructionService').onchange=$('constructionSort').onchange=refresh;
+ $('constructionPrev').onclick=()=>{if(page>0){page--;renderPage()}};
+ $('constructionNext').onclick=()=>{if(page+1<Math.ceil(rows.length/CIVIC_PAGE_SIZE)){page++;renderPage()}};
  $('constructionRows').onclick=e=>{const b=e.target.closest('[data-construction-key]');if(b)civicMenu(b.dataset.constructionKey)};
  $('constructionReturn').onclick=()=>{close();if(!playing)toggle()};
  $('constructionBack').onclick=civicDashboardMenu;refresh();
