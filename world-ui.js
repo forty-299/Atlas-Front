@@ -68,8 +68,15 @@ document.addEventListener('pointerdown',()=>{
   if(settings.sound)try{audioCtx??=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume()}catch{}
 });
 document.addEventListener('click',e=>{if(e.target.closest('button'))beep()});
+// Keep status messages below whichever top controls are currently visible.
+function toastTop(bottoms){return Math.ceil(Math.max(0,...bottoms.filter(Number.isFinite)))+10;}
+function positionToast(){
+ const node=$('toast');if(node.hidden)return;
+ const bottoms=['head','matchbar','time','treasuryLegend'].map(id=>$(id)).filter(el=>el&&!el.hidden&&el.getClientRects().length).map(el=>el.getBoundingClientRect().bottom);
+ node.style.top=toastTop(bottoms)+'px';
+}
 function notify(message){
-  clearTimeout(toastId);$('toast').textContent=message;$('toast').hidden=false;
+  clearTimeout(toastId);$('toast').textContent=message;$('toast').hidden=false;positionToast();
   toastId=setTimeout(()=>$('toast').hidden=true,2600);
 }
 function stats(){
@@ -116,6 +123,7 @@ function hud(){
 }
 function choose(k,search=false){
   if(!powers.includes(k))return;
+  clearLocatedCity();
   k=owner(k);
   if(diplomacyTarget){finishTarget(k);return}
   inspectNation(k);
@@ -126,10 +134,10 @@ function clearChoice(){
   peaceTool=null;diplomacyTarget=null;picks=[null,null];next=0;hud();invalidate();needSave=true;
 }
 function enter(s,look=true){
-  focus=s.id;peaceTool=null;diplomacyTarget=null;intervening=false;team=0;tool=7;picks=[null,null];next=0;hud();refreshArea();if(look)frameFront(s);invalidate();needSave=true;
+  clearLocatedCity();focus=s.id;peaceTool=null;diplomacyTarget=null;intervening=false;team=0;tool=7;picks=[null,null];next=0;hud();refreshArea();if(look)frameFront(s);invalidate();needSave=true;
 }
 function overview(){
-  focus=0;intervening=false;clearChoice();fullView();save();
+  clearLocatedCity();focus=0;intervening=false;clearChoice();fullView();save();
 }
 function begin(){
   const battle=bilateralWar(world,...picks);if(battle){peaceDialog(battle);return}
@@ -235,9 +243,33 @@ function cityPage(matches,page=0){
  const start=current*size,rows=matches.slice(start,start+size);
  return {rows,current,pages,first:rows.length?start+1:0,last:start+rows.length,total:matches.length};
 }
+// A geographic search pin is transient UI state, never a world object or setting.
+let locatedCity=null,cityPinLayout=null;
+function cityPinPosition(x,y,width,height,top,bottom){
+ if(![x,y,width,height,top,bottom].every(Number.isFinite)||x<14||x>width-14||y<top+14||y>Math.min(height,bottom)-48)return null;
+ const half=Math.min(120,Math.max(0,width/2-8)),center=Math.max(half+8,Math.min(width-half-8,x));
+ return {left:x,top:y,offset:center-x};
+}
+function positionCityPin(){
+ if(!locatedCity)return;
+ const pin=$('cityPin'),[x,y]=toPixel(locatedCity.x,locatedCity.y);
+ const layout=[x,y,W,H,cx,cy];if(cityPinLayout&&layout.every((v,i)=>v===cityPinLayout[i]))return;cityPinLayout=layout;
+ const p=cityPinPosition(x,y,W,H,$('head').getBoundingClientRect().bottom,mapBottom());
+ if(!p){if(!pin.hidden)pin.hidden=true;return;}
+ const left=p.left+'px',top=p.top+'px',offset=p.offset+'px';
+ if(pin.style.left!==left)pin.style.left=left;
+ if(pin.style.top!==top)pin.style.top=top;
+ if(pin.style.getPropertyValue('--pinShift')!==offset)pin.style.setProperty('--pinShift',offset);
+ if(pin.hidden)pin.hidden=false;
+}
+function clearLocatedCity(){locatedCity=cityPinLayout=null;$('cityPin').hidden=true;}
+function setLocatedCity(r){
+ cityPinLayout=null;locatedCity={x:r.x,y:r.y,name:r.name,country:r.country};
+ $('cityPinName').textContent=r.name;$('cityPinName').title=r.name+' · '+r.country;positionCityPin();
+}
 function cityMenu(){
  const cities=cityDirectory(),cityIndex=citySearchIndex(cities);
- pop('Find a city','<p>Explore mapped capitals and other towns. Select a place to center the map; no political or world changes.</p><input id="cityQuery" type="search" aria-label="Search cities" placeholder="City or country" autocomplete="off"><label class="bookmarkFilter"><input id="capitalOnly" type="checkbox"> Capitals only</label><small id="cityCount" role="status"></small><div style="display:flex;gap:8px"><button type="button" id="cityPrev" style="flex:1">Previous page</button><button type="button" id="cityNext" style="flex:1">Next page</button></div><div id="searchList" aria-label="City results"></div>'+btn('cityBack','Find a country')+btn('cityMenuBack','Back to menu'));
+ pop('Find a city','<p>Explore mapped capitals and other towns. Select a place to center and mark it independently of map layers. The pin clears when you select a country or return to Full world; no political or world changes.</p><input id="cityQuery" type="search" aria-label="Search cities" placeholder="City or country" autocomplete="off"><label class="bookmarkFilter"><input id="capitalOnly" type="checkbox"> Capitals only</label><small id="cityCount" role="status"></small><div style="display:flex;gap:8px"><button type="button" id="cityPrev" style="flex:1">Previous page</button><button type="button" id="cityNext" style="flex:1">Next page</button></div><div id="searchList" aria-label="City results"></div>'+ (locatedCity?btn('cityClearPin','Clear city pin'):'')+btn('cityBack','Find a country')+btn('cityMenuBack','Back to menu'));
  let shown=[],matches=[],page=0;
  function renderPage(){
   const p=cityPage(matches,page);page=p.current;shown=p.rows;
@@ -252,8 +284,9 @@ function cityMenu(){
  $('cityPrev').onclick=()=>{if(page>0){page--;renderPage();}};
  $('cityNext').onclick=()=>{if(page+1<Math.ceil(matches.length/80)){page++;renderPage();}};
  $('searchList').onclick=e=>{const b=e.target.closest('[data-city]');if(!b)return;const r=shown[Number(b.dataset.city)];if(!r)return;
-  focus=0;intervening=false;clearChoice();close();refreshArea();view={x:r.x,y:r.y,k:Math.max(fitZoom,220)};boundView();invalidate();save();notify('Centered on '+r.name+' · '+r.country);
+  focus=0;intervening=false;clearChoice();close();refreshArea();view={x:r.x,y:r.y,k:Math.max(fitZoom,220)};boundView();setLocatedCity(r);invalidate();save();notify('Centered on '+r.name+' · '+r.country);
  };
+ if($('cityClearPin'))$('cityClearPin').onclick=()=>{clearLocatedCity();cityMenu();};
  $('cityBack').onclick=()=>picker();$('cityMenuBack').onclick=menu;refresh();$('cityQuery').focus();
 }
 function peaceDialog(s){
@@ -1018,6 +1051,7 @@ worldNames.forEach((name,i)=>{
   $('types').append(b);
 });
 $('spawnMenu').onclick=spawnMenu;
+$('cityPinClose').onclick=clearLocatedCity;
 $('home').onclick=overview;
 $('focus').onclick=()=>{const s=current();if(s)frameFront(s);else if(picks.some(Boolean))frameKeys(picks.filter(Boolean));else if(world.wars.length)enter(world.wars[0]);else fullView()};
 $('worldMode').onclick=modes;$('back').onclick=menu;$('help').onclick=guide;
@@ -1088,7 +1122,7 @@ window.onkeydown=e=>{
 };
 window.onresize=()=>{
   const wasFull=view.k<=fitZoom*1.01,rotated=(W>H)!==(innerWidth>innerHeight);
-  resize();hud();if(wasFull)fullView();else if(rotated&&current())frameFront(current());
+  resize();hud();if(wasFull)fullView();else if(rotated&&current())frameFront(current());positionToast();positionCityPin();
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden){playing=false;save();hud()}});
 window.addEventListener('pagehide',save);
@@ -1103,7 +1137,7 @@ function loop(now){
       if(performance.now()>budget){lag=Math.min(.2,lag);break}
     }
   }
-  if(dirty||drawNext){drawNext=false;draw()}
+  if(dirty||drawNext){drawNext=false;draw();positionCityPin()}
   if(playing&&!modal&&now-lastUI>180){stats();lastUI=now}
   if(needSave&&now-lastSave>5000){save();lastSave=now}
   requestAnimationFrame(loop);
