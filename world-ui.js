@@ -326,11 +326,18 @@ function warsMenu(){
 function ledgerMenu(bookmarksOnly=false){
  const rows=nationLedger(world),total=rows.reduce((sum,r)=>sum+r.credits,0),allied=rows.filter(r=>r.alliance).length;
  pop('Nation ledger','<p>'+rows.length+' sovereign nations · '+allied+' allied · '+total.toLocaleString()+' fictional credits globally</p><input id="ledgerQuery" type="search" placeholder="Country, capital or alliance" aria-label="Filter nations" autocomplete="off">'+
-  '<div class="ledgerFilters"><label>Sort by<select id="ledgerSort"><option value="name">Name A–Z</option><option value="high">Credits: highest</option><option value="low">Credits: lowest</option><option value="territories">Territories</option></select></label><label>Alliance status<select id="ledgerRelation"><option value="all">All nations</option><option value="allied">Allied</option><option value="independent">Independent</option></select></label></div><label class="bookmarkFilter"><input id="ledgerBookmarks" type="checkbox"> Bookmarked nations only</label><small id="ledgerCount" role="status"></small><div id="ledgerList" aria-label="Nation ledger results"></div>'+btn('ledgerTreasuryMap','Show treasury map',true)+btn('ledgerBack','Back to menu'));
+  '<div class="ledgerFilters"><label>Sort by<select id="ledgerSort"><option value="name">Name A–Z</option><option value="high">Credits: highest</option><option value="low">Credits: lowest</option><option value="territories">Territories</option></select></label><label>Alliance status<select id="ledgerRelation"><option value="all">All nations</option><option value="allied">Allied</option><option value="independent">Independent</option></select></label></div><label class="bookmarkFilter"><input id="ledgerBookmarks" type="checkbox"> Bookmarked nations only</label><small id="ledgerCount" role="status"></small><p id="ledgerMatchedCredits"></p><div class="civicPager"><button type="button" id="ledgerPrev">Previous page</button><button type="button" id="ledgerNext">Next page</button></div><div id="ledgerList" aria-label="Nation ledger results"></div>'+btn('ledgerTreasuryMap','Show treasury map',true)+btn('ledgerBack','Back to menu'));
+ let page=0,matches=[];
  const refresh=()=>{
-   const filtered=ledgerFilter(rows,$('ledgerQuery').value,$('ledgerSort').value,$('ledgerRelation').value,$('ledgerBookmarks').checked);
-   $('ledgerCount').textContent=filtered.length+' of '+rows.length+' nations';
-   const entries=filtered.map(r=>{
+   matches=ledgerFilter(rows,$('ledgerQuery').value,$('ledgerSort').value,$('ledgerRelation').value,$('ledgerBookmarks').checked);
+   $('ledgerMatchedCredits').textContent=matches.reduce((sum,r)=>sum+r.credits,0).toLocaleString()+' fictional credits across all matching nations';
+   page=0;renderPage();
+ };
+ const renderPage=()=>{
+   const p=civicPage(matches,page);page=p.current;
+   $('ledgerCount').textContent=p.total?p.first+'–'+p.last+' of '+p.total+' matching nations · page '+(page+1)+' / '+p.pages:'0 matching nations';
+   $('ledgerPrev').disabled=page===0;$('ledgerNext').disabled=page+1>=p.pages;
+   const entries=p.rows.map(r=>{
      const b=document.createElement('button');b.className='ledgerRow';b.type='button';b.dataset.ledgerKey=r.key;
      const flag=document.createElement('span');flag.innerHTML=worldFlag(r.key);
      const ident=document.createElement('span');ident.className='ledgerIdentity';const title=document.createElement('strong');title.textContent=(r.bookmarked?'★ ':'')+r.name;
@@ -342,6 +349,8 @@ function ledgerMenu(bookmarksOnly=false){
    $('ledgerList').replaceChildren(...entries);$('ledgerList').scrollTop=0;
  };
  $('ledgerBookmarks').checked=bookmarksOnly;$('ledgerBookmarks').onchange=refresh;$('ledgerQuery').oninput=refresh;$('ledgerSort').onchange=refresh;$('ledgerRelation').onchange=refresh;
+ $('ledgerPrev').onclick=()=>{if(page>0){page--;renderPage();}};
+ $('ledgerNext').onclick=()=>{if(page+1<Math.ceil(matches.length/CIVIC_PAGE_SIZE)){page++;renderPage();}};
  $('ledgerList').onclick=e=>{const b=e.target.closest('[data-ledger-key]');if(b)inspectNation(b.dataset.ledgerKey);};
  $('ledgerBack').onclick=menu;$('ledgerTreasuryMap').onclick=()=>{setMapColorMode('treasury');close();fullView();save();};refresh();
 }
