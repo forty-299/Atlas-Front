@@ -1,6 +1,7 @@
 'use strict';
 const cv=document.getElementById('map'),gc=cv.getContext('2d',{alpha:false});
 const bg=document.createElement('canvas'),base=bg.getContext('2d',{alpha:false});
+const countryLabels=document.getElementById('countryLabels'),labelPaint=countryLabels.getContext('2d');
 let W,H,px,cx,cy,fitZoom=1,dirty=true,view={x:0,y:-24,k:3},paths={},allShapes=[],visible=[],centers=[],labels=[],cursorKey='';
 const toPixel=(x,y)=>[cx+(x-view.x)*view.k,cy+(y-view.y)*view.k];
 const toMap=(x,y)=>[view.x+(x-cx)/view.k,view.y+(y-cy)/view.k];
@@ -137,10 +138,19 @@ function refreshArea(){
   cy=(top+end)/2;
   fitZoom=Math.max(.4,Math.min((W-10)/364,(end-top-10)/181));
 }
+// Independent text resolution: retain readable geography when adaptive
+// graphics lowers world-map resolution. Bound the extra buffer to 5.2 MP.
+function countryLabelScale(w,h,dpr,worldScale){
+  return Math.max(worldScale,Math.min(dpr,1.5,Math.sqrt(5.2e6/Math.max(1,w*h))));
+}
 function resize(){
   W=innerWidth;H=innerHeight;px=FortyAtlasGraphics.canvasScale(W,H,devicePixelRatio||1,5.2e6);
   cv.width=bg.width=Math.round(W*px);cv.height=bg.height=Math.round(H*px);
   for(let g of [gc,base])g.setTransform(px,0,0,px,0,0);
+  const labelScale=countryLabelScale(W,H,devicePixelRatio||1,px);
+  const lw=Math.round(W*labelScale),lh=Math.round(H*labelScale);
+  if(countryLabels.width!==lw||countryLabels.height!==lh){countryLabels.width=lw;countryLabels.height=lh;}
+  labelPaint.setTransform(labelScale,0,0,labelScale,0,0);
   refreshArea();boundView();
 }
 function fullView(){
@@ -357,6 +367,17 @@ function paintSettledOwnershipEdges(g,nations,zones){
  g.save();g.setTransform(px,0,0,px,0,0);g.imageSmoothingEnabled=true;g.drawImage(edgeCanvas,0,0,W,H);g.restore();
 }
 
+// Keep a globe-scale country name away from the compact symbol at its
+// map anchor. Only the text moves; map geometry and symbols never move.
+function countryLabelPosition(x,y,width,font,offset,placed,screenW,top,bottom,selected){
+  const ys=offset?[y-offset,y+offset+8]:[y];
+  for(const py of ys){
+    if(x+width/2<0||x-width/2>screenW||py-font/2<top||py+font/2>bottom)continue;
+    if(!selected&&placed.some(l=>Math.abs(l.x-x)<(l.width+width)/2&&Math.abs(l.y-py)<font+6))continue;
+    return {x,y:py,width};
+  }
+  return null;
+}
 function drawMap(){
   provinceFrame++;
   dirty=false;const g=base,k=view.k;
@@ -453,6 +474,8 @@ function drawMap(){
   }
   g.restore();
   labels=[];
+  labelPaint.clearRect(0,0,W,H);
+  const labelTop=document.getElementById('head').getBoundingClientRect().bottom+5,labelBottom=mapBottom()-5;
   const labeledAlliances=drawAllianceBadges(g,k);
   const labelGroups=new Map();
   for(const key of centers){
@@ -474,12 +497,14 @@ function drawMap(){
     if(k>80&&span>W*1.6)continue;
     if((!settings.labels||span<name.length*5.45||span<32)&&!selected)continue;
     const str=span>name.length*13&&name.length<13?name.split('').join(' '):name;
-    const face='700 '+Math.round(font)+'px Barlow, Arial';g.font=face;
-    const width=g.measureText(str).width+10;
-    if(!selected&&labels.some(l=>Math.abs(l.x-x)<(l.width+width)/2&&Math.abs(l.y-y)<font+6))continue;
+    const face='700 '+Math.round(font)+'px Barlow, Arial';labelPaint.font=face;
+    const width=labelPaint.measureText(str).width+10;
+    const offset=k<9?24:selected&&span<35?19:0;
+    const label=countryLabelPosition(x,y,width,font,offset,labels,W,labelTop,labelBottom,selected);
+    if(!label)continue;
     if(selected&&span<35)dot(g,x,y,8,tint[picks.indexOf(owner)],'#fff',2);
-    nameAt(g,str,x,y-(selected&&span<35?19:0),face,selected?'#fff':'#f4f6f2ee','#14243a85',2.3);
-    labels.push({x,y,width});
+    nameAt(labelPaint,str,label.x,label.y,face,selected?'#fff':'#f4f6f2ee','#14243ad9',2.6);
+    labels.push(label);
   }
   if(settings.labels)for(let [name,x,y] of oceans){
     const [a,b]=toPixel(x,project(y));if(!fits(a,b,180)||k<2||k<8&&oceans.findIndex(o=>o[0]===name)>4)continue;

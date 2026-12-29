@@ -306,3 +306,7 @@ body:not(.active) #signature{top:auto;bottom:calc(var(--bottom) + 18px);left:var
 #dialog .nationGroupBody label{display:grid;gap:5px}
 #dialog .nationGroupBody button{white-space:normal;text-align:center}
 @media(max-width:360px){#dialog .nationQuick{grid-template-columns:1fr}}
+
+/* Native-resolution geographic names are above the map, but never intercept
+   pan, zoom, selection, or any control. The layer is rebuilt with the map. */
+#countryLabels{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}
