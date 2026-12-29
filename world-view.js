@@ -78,8 +78,28 @@ function cityPlacesInRect(places,x0,y0,x1,y1){
  // Final toPixel/fits clipping uses the prior exact screen-space conditions.
  matches.sort((a,b)=>a.i-b.i);return matches.map(p=>p.row);
 }
+// Read the actual accessible pin's ring and label bounds, including responsive
+// CSS and edge shifts. Only ordinary labels are suppressed; all city dots,
+// geography and prior label priority are kept exactly as before.
+function cityPinObstacles(){
+  if(!locatedCity)return null;
+  positionCityPin();
+  const pin=document.getElementById('cityPin');
+  if(pin.hidden)return null;
+  return [pin.querySelector('i'),document.getElementById('cityPinLabel')].map(node=>{
+    const r=node.getBoundingClientRect();
+    return {left:r.left-4,right:r.right+4,top:r.top-4,bottom:r.bottom+4};
+  });
+}
+function cityNameUnobstructed(pin,textLayer,name,x,y,width,font,height){
+  if(!pin||!pin.length)return true;
+  if(!pin.some(r=>y+height/2>r.top&&y-height/2<r.bottom))return true;
+  textLayer.font=font;
+  const w=Math.max(width,textLayer.measureText(name).width+6);
+  return !pin.some(r=>x+w/2>r.left&&x-w/2<r.right&&y+height/2>r.top&&y-height/2<r.bottom);
+}
 // Text uses the crisp geography layer; the dots and their priority remain on the map.
-function drawExtraCities(g,k,textLayer=g){
+function drawExtraCities(g,k,textLayer=g,pin=null){
   if(!settings.cities||settings.capitalCitiesOnly===true||k<35)return;
   // Expand the same 30px screen margin conservatively; final fits() stays unchanged.
   let places=mapPlaces;
@@ -93,11 +113,11 @@ function drawExtraCities(g,k,textLayer=g){
     const markers=settings.cityMarkersOnly===true,width=markers?8:name.length*6+6;
     if(labels.some(l=>Math.abs(l.x-a)<(l.width+width)/2&&Math.abs(l.y-b)<20))continue;
     dot(g,a,b,1.8,'#f3e2b4','#203046',1);
-    if(!markers)nameAt(textLayer,name,a,b+11,'600 10px Inter,Arial','#e7edf1','#1b2938ae',2.3);
+    if(!markers&&(!pin||cityNameUnobstructed(pin,textLayer,name,a,b+11,width,'600 10px Inter,Arial',16)))nameAt(textLayer,name,a,b+11,'600 10px Inter,Arial','#e7edf1','#1b2938ae',2.3);
     labels.push({x:a,y:b+(markers?0:8),width});
   }
 }
-function drawMapCities(g,k,textLayer=g){
+function drawMapCities(g,k,textLayer=g,pin=null){
   if(settings.cities&&k>7){
     for(const key of powers)if(!warAt(world,key)){
       const towns=atlas[key].cities;
@@ -107,12 +127,12 @@ function drawMapCities(g,k,textLayer=g){
         const markers=settings.cityMarkersOnly===true,width=markers?10:name.length*7+7;
         if(labels.some(l=>Math.abs(l.x-a)<(l.width+width)/2&&Math.abs(l.y-b)<25))continue;
         dot(g,a,b,j?2.6:3.7,'#ffedb8','#203046',1.4);
-        if(!markers)nameAt(textLayer,name,a,b+13,'700 12px Inter,Arial','#fcfaff','#1b2938ae',3);
+        if(!markers&&(!pin||cityNameUnobstructed(pin,textLayer,name,a,b+13,width,'700 12px Inter,Arial',18)))nameAt(textLayer,name,a,b+13,'700 12px Inter,Arial','#fcfaff','#1b2938ae',3);
         labels.push({x:a,y:b+(markers?0:9),width});
       }
     }
   }
-  drawExtraCities(g,k,textLayer);
+  drawExtraCities(g,k,textLayer,pin);
 }
 function initGeometry(){
   initCartography();
@@ -514,7 +534,7 @@ function drawMap(){
     g.textAlign='center';g.fillStyle='#9ccce587';g.font='italic '+clamp(k*2.8,11,15)+'px Georgia';
     g.fillText(str,a,b,Math.min(k*(k<8?27:11),190));
   }
-  drawMapCities(g,k,labelPaint);
+  drawMapCities(g,k,labelPaint,cityPinObstacles());
   for(const c of Object.values(world.revolts?.civil||{})){
     if(!paths[c.key])continue;const [x,y]=toPixel(...paths[c.key].center);if(!fits(x,y,30))continue;
     const label='CIVIL WAR · '+Math.round(c.support*100)+'%';

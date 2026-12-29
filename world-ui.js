@@ -264,7 +264,7 @@ function positionCityPin(){
  if(pin.style.getPropertyValue('--pinShift')!==offset)pin.style.setProperty('--pinShift',offset);
  if(pin.hidden)pin.hidden=false;
 }
-function clearLocatedCity(){locatedCity=cityPinLayout=null;$('cityPin').hidden=true;}
+function clearLocatedCity(){const hadPin=!!locatedCity;locatedCity=cityPinLayout=null;$('cityPin').hidden=true;if(hadPin)invalidate();}
 function setLocatedCity(r){
  cityPinLayout=null;locatedCity={x:r.x,y:r.y,name:r.name,country:r.country,code:r.code};
  $('cityPinName').textContent=r.name;$('cityPinName').title=r.name+' · '+r.country+' · Pin options';$('cityPinName').setAttribute('aria-label',r.name+' · Pin options');positionCityPin();
