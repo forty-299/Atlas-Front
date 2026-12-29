@@ -2,6 +2,7 @@
 const $=k=>document.getElementById(k),WORLD_SAVE='forty.world.sandbox.1',speeds=[.25,.5,1,2,4,8];
 let world=freshWorld(),picks=[null,null],next=0,focus=0,team=0,tool=7,speed=1,playing=true,modal=false,saveOK=true;
 let intervening=false,peaceTool=null,diplomacyTarget=null;
+let watchCivicCompletion=false;
 let lastSave=0,lastUI=0,lastTick=performance.now(),lag=0,toastId,drawNext=true,needSave=false;
 let settings={labels:true,cities:true,capitalCitiesOnly:false,cityMarkersOnly:false,provinces:true,grid:true,follow:true,allianceView:false,allianceLabels:false,treasuryView:false,civicView:false,density:.64,rate:1,sound:true};
 const worldNames=[...names,'Bomber'];
@@ -596,8 +597,25 @@ function civicConstructionQueue(w,query='',service='all',sort='soon'){
  }
  return rows.sort((a,b)=>(sort==='funded'?b.funded-a.funded:sort==='unspent'?b.unspent-a.unspent:sort==='name'?a.name.localeCompare(b.name):0)||a.remaining-b.remaining||a.name.localeCompare(b.name)||a.type.localeCompare(b.type));
 }
+// Compare the event head by identity; the bounded log can stay at 96 rows.
+function newCivicCompletions(w,previousHead){
+ const found=[];
+ for(const event of w.diplomaticEvents||[]){
+  if(event===previousHead)break;
+  if(event.kind==='civic-complete')found.push(event);
+ }
+ return found;
+}
+function civicCompletionDialog(events){
+ watchCivicCompletion=false;playing=false;lag=0;hud();save();invalidate();
+ const rows=events.map(e=>'<section class="civicCard"><strong>'+escapeLabel(eventText(e))+'</strong><small>Completed at '+fmt(e.time)+'</small></section>').join('');
+ pop('Civilian construction completed','<p>World paused after '+events.length+' completed '+(events.length===1?'upgrade':'upgrades')+'. Review the results before resuming.</p><div class="civicCards">'+rows+'</div>'+btn('completionQueue','Review construction queue')+btn('completionPause','Stay paused')+btn('completionResume','Resume world',true));
+ $('completionQueue').onclick=civicConstructionMenu;
+ $('completionPause').onclick=close;
+ $('completionResume').onclick=()=>{close();if(!playing)toggle()};
+}
 function civicConstructionMenu(){
- pop('Construction queue','<p>Track funded civilian projects across the world. World time pauses in this panel.</p><input id="constructionQuery" type="search" placeholder="Find a country" aria-label="Find a country"><div class="ledgerFilters"><label>Service<select id="constructionService"><option value="all">All services</option>'+Object.entries(CIVIC_TYPES).map(([type,def])=>'<option value="'+type+'">'+escapeLabel(def.label)+'</option>').join('')+'</select></label><label>Sort<select id="constructionSort"><option value="soon">Finishes soonest</option><option value="funded">Most funded</option><option value="unspent">Most unspent</option><option value="name">Country A–Z</option></select></label></div><p id="constructionSummary" role="status"></p><small id="constructionPage" role="status"></small><div class="civicPager"><button type="button" id="constructionPrev">Previous page</button><button type="button" id="constructionNext">Next page</button></div><div id="constructionRows" class="civicCards"></div>'+btn('constructionReturn','Return to running world',true)+btn('constructionBack','World development'));
+ pop('Construction queue','<p>Track funded civilian projects across the world. World time pauses in this panel.</p><input id="constructionQuery" type="search" placeholder="Find a country" aria-label="Find a country"><div class="ledgerFilters"><label>Service<select id="constructionService"><option value="all">All services</option>'+Object.entries(CIVIC_TYPES).map(([type,def])=>'<option value="'+type+'">'+escapeLabel(def.label)+'</option>').join('')+'</select></label><label>Sort<select id="constructionSort"><option value="soon">Finishes soonest</option><option value="funded">Most funded</option><option value="unspent">Most unspent</option><option value="name">Country A–Z</option></select></label></div><p id="constructionSummary" role="status"></p><small id="constructionPage" role="status"></small><div class="civicPager"><button type="button" id="constructionPrev">Previous page</button><button type="button" id="constructionNext">Next page</button></div><div id="constructionRows" class="civicCards"></div>'+btn('constructionWatch',watchCivicCompletion?'Cancel completion watch':'Pause at next completion')+btn('constructionReturn','Return to running world',true)+btn('constructionBack','World development'));
  let rows=[],page=0;
  function refresh(){
   rows=civicConstructionQueue(world,$('constructionQuery').value,$('constructionService').value,$('constructionSort').value);
@@ -625,6 +643,8 @@ function civicConstructionMenu(){
  $('constructionPrev').onclick=()=>{if(page>0){page--;renderPage()}};
  $('constructionNext').onclick=()=>{if(page+1<Math.ceil(rows.length/CIVIC_PAGE_SIZE)){page++;renderPage()}};
  $('constructionRows').onclick=e=>{const b=e.target.closest('[data-construction-key]');if(b)civicMenu(b.dataset.constructionKey)};
+ $('constructionWatch').disabled=!watchCivicCompletion&&!civicConstructionQueue(world,'','all','soon').length;
+ $('constructionWatch').onclick=()=>{watchCivicCompletion=!watchCivicCompletion;civicConstructionMenu();};
  $('constructionReturn').onclick=()=>{close();if(!playing)toggle()};
  $('constructionBack').onclick=civicDashboardMenu;refresh();
 }
@@ -1070,7 +1090,7 @@ function menu(){
   $('stay').onclick=close;$('newBattle').onclick=()=>{close();overview()};
   $('list').onclick=warsMenu;$('menuAlliances').onclick=allianceMenu;$('nationLedger').onclick=()=>ledgerMenu();$('menuCities').onclick=cityMenu;$('menuViews').onclick=()=>mapViewsMenu();$('menuCivic').onclick=civicDashboardMenu;$('menuBookmarks').onclick=()=>ledgerMenu(true);$('menuJournal').onclick=()=>journalMenu();$('menuRevolts').onclick=()=>revoltMenu();$('modes').onclick=modes;$('guide').onclick=guide;$('options').onclick=()=>options();$('checkpoints').onclick=()=>checkpointsMenu();
   $('fresh').onclick=()=>{pop('Reset world?','<p>This clears alliances, revolts and generated flags, bookmarks, observer notes, civic projects and upgrades, diplomatic history, wars, saved troops and forts, results and territory changes on this world map. Your other modes are unaffected.</p>'+btn('cancel','Keep this world',true)+btn('confirm','Reset world'));
-    $('cancel').onclick=close;$('confirm').onclick=()=>{playing=true;world=freshWorld();focus=0;close();overview()}};
+    $('cancel').onclick=close;$('confirm').onclick=()=>{playing=true;world=freshWorld();watchCivicCompletion=false;focus=0;close();overview()}};
 }
 const checkpointKey=i=>WORLD_SAVE+'.checkpoint.'+i;
 function readCheckpoint(i){try{return localStorage.getItem(checkpointKey(i))}catch{return null}}
@@ -1136,7 +1156,7 @@ function applyCheckpoint(i){
   try{candidate=restoreCheckpoint(readCheckpoint(i))}catch{checkpointsMenu('Checkpoint could not be loaded. The current world is unchanged.');return}
   // Commit only after reconstruction succeeded; normal auto-save remains intact
   // until the explicit restore action.
-  world=candidate;playing=false;lag=0;focus=0;intervening=false;peaceTool=null;diplomacyTarget=null;picks=[null,null];next=0;team=0;tool=7;
+  world=candidate;watchCivicCompletion=false;playing=false;lag=0;focus=0;intervening=false;peaceTool=null;diplomacyTarget=null;picks=[null,null];next=0;team=0;tool=7;
   close();overview();notify('Checkpoint '+i+' restored · world paused');
 }
 function guide(){
@@ -1262,7 +1282,9 @@ function loop(now){
     lag+=dt*speed;
     const budget=performance.now()+20;
     while(lag>=.05&&playing){
+      const previousHead=watchCivicCompletion?world.diplomaticEvents?.[0]:null;
       const revoltSerial=world.revolts.serial;const diplomaticChange=runWorld(world,endWar,true);if(diplomaticChange){hud();invalidate()}if(world.revolts.serial!==revoltSerial){const latest=diplomacyHistory(world,null,'revolt')[0];if(latest)notify(eventText(latest));}lag-=.05;drawNext=true;needSave=true;
+      if(watchCivicCompletion&&world.diplomaticEvents?.[0]!==previousHead){const done=newCivicCompletions(world,previousHead);if(done.length){civicCompletionDialog(done);break}}
       if(performance.now()>budget){lag=Math.min(.2,lag);break}
     }
   }
