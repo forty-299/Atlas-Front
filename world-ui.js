@@ -1007,13 +1007,38 @@ function menu(){
 }
 const checkpointKey=i=>WORLD_SAVE+'.checkpoint.'+i;
 function readCheckpoint(i){try{return localStorage.getItem(checkpointKey(i))}catch{return null}}
+// The optional name lives in the checkpoint envelope, not in the simulated world.
+function cleanCheckpointName(value){return typeof value==='string'?value.trim().slice(0,60):'';}
+function checkpointName(raw){
+ if(!checkpointInfo(raw))return '';
+ return cleanCheckpointName(JSON.parse(raw).label);
+}
+function renameCheckpointPayload(raw,value){
+ if(!checkpointInfo(raw))return null;
+ const label=cleanCheckpointName(value),data=JSON.parse(raw);
+ if(label)data.label=label;else delete data.label;
+ return JSON.stringify(data);
+}
+function editCheckpointName(i){
+ const raw=readCheckpoint(i);if(!checkpointInfo(raw)){checkpointsMenu('Checkpoint unavailable.');return;}
+ pop('Name checkpoint '+i,'<p>Give this timeline a short label. This does not modify the saved world. Leave it blank to use the default slot name.</p><label>Checkpoint name<input id="checkpointNameInput" maxlength="60" autocomplete="off"></label><p id="checkpointNameStatus" role="status"></p>'+btn('checkpointNameSave','Save name',true)+btn('checkpointNameCancel','Cancel'));
+ $('checkpointNameInput').value=checkpointName(raw);
+ $('checkpointNameSave').onclick=()=>{
+  if(readCheckpoint(i)!==raw){checkpointsMenu('Checkpoint changed; name not saved.');return;}
+  try{const next=renameCheckpointPayload(raw,$('checkpointNameInput').value);if(!next)throw Error('Invalid checkpoint');localStorage.setItem(checkpointKey(i),next);}
+  catch{$('checkpointNameStatus').textContent='Could not save name. The checkpoint was not replaced.';return;}
+  checkpointsMenu('Checkpoint '+i+' name updated.');
+ };
+ $('checkpointNameCancel').onclick=()=>checkpointsMenu();
+}
 function checkpointsMenu(message=''){
   const cards=[1,2,3].map(i=>{
     const raw=readCheckpoint(i),info=checkpointInfo(raw);
-    return '<section class="allianceCard"><h3>Checkpoint '+i+'</h3><p>'+
+    const label=checkpointName(raw);
+    return '<section class="allianceCard checkpointCard"><h3>Checkpoint '+i+(label?' · '+escapeLabel(label):'')+'</h3><p>'+
       (info?'World time '+fmt(info.time)+' · '+info.alliances+' alliances · '+info.wars+' active wars':raw?'Unavailable checkpoint':'Empty slot')+
       '</p><div class="checkpointButtons">'+btn('saveCheckpoint'+i,raw?'Replace checkpoint':'Save current world')+
-      (info?btn('restoreCheckpoint'+i,'Restore',true):'')+'</div></section>';
+      (info?btn('restoreCheckpoint'+i,'Restore',true)+btn('nameCheckpoint'+i,'Rename'):'')+'</div></section>';
   }).join('');
   pop('World checkpoints','<p>Save up to three separate local copies before experimenting with politics. Your automatic save continues independently. Restoring pauses the world and replaces the current timeline, but leaves all checkpoints intact.</p>'+
     '<p id="checkpointStatus" role="status"></p>'+cards+btn('checkpointBack','Back to menu'));
@@ -1021,11 +1046,12 @@ function checkpointsMenu(message=''){
   for(const i of [1,2,3]){
     $('saveCheckpoint'+i).onclick=()=>{
       if(!readCheckpoint(i)){writeCheckpoint(i);return}
-      pop('Replace checkpoint '+i+'?','<p>This overwrites only this checkpoint with the current world.</p>'+btn('checkpointCancel','Cancel')+btn('checkpointConfirm','Replace checkpoint',true));
+      pop('Replace checkpoint '+i+'?','<p>This overwrites only this checkpoint with the current world.'+(checkpointName(readCheckpoint(i))?' The name '+escapeLabel(checkpointName(readCheckpoint(i)))+' will be kept.':'')+'</p>'+btn('checkpointCancel','Cancel')+btn('checkpointConfirm','Replace checkpoint',true));
       $('checkpointCancel').onclick=()=>checkpointsMenu();$('checkpointConfirm').onclick=()=>writeCheckpoint(i);
     };
+    if($('nameCheckpoint'+i))$('nameCheckpoint'+i).onclick=()=>editCheckpointName(i);
     if($('restoreCheckpoint'+i))$('restoreCheckpoint'+i).onclick=()=>{
-      pop('Restore checkpoint '+i+'?','<p>Your current timeline will be replaced by this saved world. Save it in a different checkpoint first if you want to keep it.</p>'+btn('checkpointCancel','Cancel')+btn('checkpointConfirm','Restore world',true));
+      pop('Restore checkpoint '+i+'?','<p>Your current timeline will be replaced by this saved world'+(checkpointName(readCheckpoint(i))?' ('+escapeLabel(checkpointName(readCheckpoint(i)))+')':'')+'. Save it in a different checkpoint first if you want to keep it.</p>'+btn('checkpointCancel','Cancel')+btn('checkpointConfirm','Restore world',true));
       $('checkpointCancel').onclick=()=>checkpointsMenu();$('checkpointConfirm').onclick=()=>applyCheckpoint(i);
     };
   }
@@ -1033,7 +1059,7 @@ function checkpointsMenu(message=''){
 }
 function writeCheckpoint(i){
   try{
-    const raw=checkpointPayload(world);
+    const raw=renameCheckpointPayload(checkpointPayload(world),checkpointName(readCheckpoint(i)));
     localStorage.setItem(checkpointKey(i),raw);
     checkpointsMenu('Checkpoint '+i+' saved.');
   }catch{checkpointsMenu('Could not save checkpoint. Browser storage may be full.')}
@@ -1047,7 +1073,7 @@ function applyCheckpoint(i){
   close();overview();notify('Checkpoint '+i+' restored · world paused');
 }
 function guide(){
-  pop('How to play','<p><strong>You are the observer.</strong> No nation belongs to you. Tap a country to inspect politics, edit its fictional treasury or choose a diplomatic action. Declare war selects that country as the attacker; choose a target and confirm. Winning a local match only changes whole-country ownership if enough of the opposing original map color is controlled. Larger map-size disparities use a higher threshold. AI nations develop and justify fictional conflicts against neighbors before declaring; you can disable AI politics in World history. Your declarations are instant after choosing a target. Selection alone never starts a war. Money is editable sandbox currency; placement remains free. Use Spawn at any time to select a piece type and tap a country on the map; ownership is automatic. In peace, you can also move or patrol its standing game pieces.</p><p><strong>Alliances.</strong> Allied nations remain separate; you can view alliance blocs on the map and see all members, combined fictional credits and territories in the alliance dashboard. Search by alliance or member, sort by size or balance, and tap any member to inspect its politics. Rename any bloc using its Rename alliance button; its name follows the bloc as members join or leave. Countries can leave at any time. An ally does not automatically join a conflict.</p><p><strong>Observe or intervene.</strong> Wars run independently. Use Wars and history to watch any active war, or make peace. Tool buttons let you optionally intervene on either side. Set Stop intervening to return to observation. Each country currently fights on one front at a time. Water crossings use abstract transfer slots: ships and aircraft allow more simultaneous transfers, while other game pieces must wait for smaller groups to finish.</p><p>Conquered land joins one sovereign. Surviving troops and forts retain their locations between wars. Peace ends a war without annexing land. Menu → Revolts and flags allows fictional government changes or independence of occupied territories with generated flags; automatic events can be switched off. All diplomatic changes are saved locally. Menu → World checkpoints stores three optional independent copies before experiments. Open the Nation ledger from the game menu to browse fictional balances and alliances. Bookmark nations in their Politics panels, then find them quickly in Menu → Bookmarks. Bookmarks save with the world and checkpoints; annexed nations are removed. Menu → Observer journal records up to 30 personal notes with world timestamps, also saved in checkpoints. Search notes, sort oldest or newest first, export matching notes as CSV in the displayed order, or export all notes as plain text. The ledger’s Show treasury map button colors nations by fixed fictional credit ranges. Return to political colors or change the color map in Map layers. Open the diplomacy timeline from World history, or select a country to see its own events. Filter alliances, treasury changes or conflict and peace.</p><p><strong>Civic development.</strong> Fund libraries, public parks and community clinics from a nation’s fictional treasury. Each track has five levels. Build time follows the simulation clock. Cancel returns only the unspent portion. View all nations in Menu → World development, then use Show development map to color sovereigns by completed public-service levels. The same view is available in Map layers. Civic investment is tied to the sovereign identity and disappears if it ceases to exist. It never changes combat or unit behavior.</p><p><strong>Settlement treaties.</strong> In Politics → Settled regions, select a region to review its ownership, center it on the map, or sign a peaceful return treaty while both sides are at peace. Current borders follow rendered sovereign ownership; former borders are just map detail.</p><p>Pinch or scroll to zoom. Drag to pan. Space pauses the world.</p><small>Forty Studios · fictional political sandbox. Illustrative borders from Natural Earth via QGIS.</small>'+btn('gotIt','Back to map',true));
+  pop('How to play','<p><strong>You are the observer.</strong> No nation belongs to you. Tap a country to inspect politics, edit its fictional treasury or choose a diplomatic action. Declare war selects that country as the attacker; choose a target and confirm. Winning a local match only changes whole-country ownership if enough of the opposing original map color is controlled. Larger map-size disparities use a higher threshold. AI nations develop and justify fictional conflicts against neighbors before declaring; you can disable AI politics in World history. Your declarations are instant after choosing a target. Selection alone never starts a war. Money is editable sandbox currency; placement remains free. Use Spawn at any time to select a piece type and tap a country on the map; ownership is automatic. In peace, you can also move or patrol its standing game pieces.</p><p><strong>Alliances.</strong> Allied nations remain separate; you can view alliance blocs on the map and see all members, combined fictional credits and territories in the alliance dashboard. Search by alliance or member, sort by size or balance, and tap any member to inspect its politics. Rename any bloc using its Rename alliance button; its name follows the bloc as members join or leave. Countries can leave at any time. An ally does not automatically join a conflict.</p><p><strong>Observe or intervene.</strong> Wars run independently. Use Wars and history to watch any active war, or make peace. Tool buttons let you optionally intervene on either side. Set Stop intervening to return to observation. Each country currently fights on one front at a time. Water crossings use abstract transfer slots: ships and aircraft allow more simultaneous transfers, while other game pieces must wait for smaller groups to finish.</p><p>Conquered land joins one sovereign. Surviving troops and forts retain their locations between wars. Peace ends a war without annexing land. Menu → Revolts and flags allows fictional government changes or independence of occupied territories with generated flags; automatic events can be switched off. All diplomatic changes are saved locally. Menu → World checkpoints stores three optional independent copies before experiments. Rename saved checkpoints to identify timelines; replacing a checkpoint keeps its name. Open the Nation ledger from the game menu to browse fictional balances and alliances. Bookmark nations in their Politics panels, then find them quickly in Menu → Bookmarks. Bookmarks save with the world and checkpoints; annexed nations are removed. Menu → Observer journal records up to 30 personal notes with world timestamps, also saved in checkpoints. Search notes, sort oldest or newest first, export matching notes as CSV in the displayed order, or export all notes as plain text. The ledger’s Show treasury map button colors nations by fixed fictional credit ranges. Return to political colors or change the color map in Map layers. Open the diplomacy timeline from World history, or select a country to see its own events. Filter alliances, treasury changes or conflict and peace.</p><p><strong>Civic development.</strong> Fund libraries, public parks and community clinics from a nation’s fictional treasury. Each track has five levels. Build time follows the simulation clock. Cancel returns only the unspent portion. View all nations in Menu → World development, then use Show development map to color sovereigns by completed public-service levels. The same view is available in Map layers. Civic investment is tied to the sovereign identity and disappears if it ceases to exist. It never changes combat or unit behavior.</p><p><strong>Settlement treaties.</strong> In Politics → Settled regions, select a region to review its ownership, center it on the map, or sign a peaceful return treaty while both sides are at peace. Current borders follow rendered sovereign ownership; former borders are just map detail.</p><p>Pinch or scroll to zoom. Drag to pan. Space pauses the world.</p><small>Forty Studios · fictional political sandbox. Illustrative borders from Natural Earth via QGIS.</small>'+btn('gotIt','Back to map',true));
   $('gotIt').onclick=close;
 }
 function options(layers=false){

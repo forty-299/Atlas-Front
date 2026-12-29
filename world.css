@@ -317,3 +317,6 @@ body:not(.active) #signature{top:auto;bottom:calc(var(--bottom) + 18px);left:var
 #dialog #mapViewList h3,#dialog #mapViewStatus,#dialog #editMapViewStatus{overflow-wrap:anywhere;min-width:0}
 #dialog #mapViewName,#dialog #editMapViewName{display:block;width:100%;min-width:0;box-sizing:border-box;min-height:42px;padding:10px 12px;background:#102133;color:#edf4fb;border:1px solid #587486;border-radius:7px;font:inherit;user-select:text}
 #dialog #mapViewList .checkpointButtons button{flex:1 1 96px;min-width:0;white-space:normal}
+
+/* Named checkpoint labels wrap even on narrow displays. */
+#dialog .checkpointCard{min-width:0;max-width:100%;box-sizing:border-box}#dialog .checkpointCard h3{overflow-wrap:anywhere}#checkpointNameInput{width:100%;min-width:0;box-sizing:border-box}
