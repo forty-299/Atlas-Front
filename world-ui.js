@@ -946,6 +946,26 @@ function cleanMapViews(raw){
 }
 function readMapViews(){try{return cleanMapViews(JSON.parse(localStorage.getItem(MAP_VIEWS_KEY)))}catch{return []}}
 function writeMapViews(rows){try{localStorage.setItem(MAP_VIEWS_KEY,JSON.stringify(cleanMapViews(rows)));return true}catch{return false}}
+// Edit a named camera bookmark without modifying the world or other views.
+function reviseMapView(rows,index,label,camera=null){
+ const name=typeof label==='string'?label.trim().slice(0,60):'';
+ if(!Number.isInteger(index)||index<0||index>=rows.length||!name)return null;
+ if(camera&&(!Number.isFinite(camera.x)||!Number.isFinite(camera.y)||!Number.isFinite(camera.k)||camera.k<=0))return null;
+ return cleanMapViews(rows.map((r,i)=>i===index?{...r,...(camera||{}),label:name}:r));
+}
+function editMapView(rows,index){
+ const r=rows[index],current={x:view.x,y:view.y,k:view.k,global:view.k<=fitZoom*1.01};
+ pop('Edit saved map view','<p>Rename this bookmark or update it to your current camera. Neither changes the world or other bookmarks.</p><label>View name<input id="editMapViewName" maxlength="60" autocomplete="off"></label><label class="bookmarkFilter"><input id="replaceMapViewCamera" type="checkbox"> Replace saved position and zoom with current view</label><p id="editMapViewStatus" role="status"></p>'+btn('applyMapViewEdit','Save changes',true)+btn('cancelMapViewEdit','Cancel'));
+ const input=$('editMapViewName');input.value=r.label;
+ const apply=$('applyMapViewEdit');input.oninput=()=>{apply.disabled=!input.value.trim();};
+ apply.onclick=()=>{
+  const changed=reviseMapView(rows,index,input.value,$('replaceMapViewCamera').checked?current:null);
+  if(!changed){$('editMapViewStatus').textContent='Enter a valid name.';return;}
+  if(!writeMapViews(changed)){$('editMapViewStatus').textContent='Unable to save in this browser.';return;}
+  mapViewsMenu('Updated '+changed[index].label+'.');
+ };
+ $('cancelMapViewEdit').onclick=()=>mapViewsMenu();
+}
 function mapViewsMenu(message=''){
  const rows=readMapViews();
  pop('Saved map views','<p>Keep up to 12 named camera positions and zoom levels in this browser, independent of your world, checkpoints and nation bookmarks.</p><label>View name<input type="text" id="mapViewName" maxlength="60" placeholder="e.g. Mediterranean" autocomplete="off"></label>'+btn('saveMapView','Save current view',true)+'<p id="mapViewStatus" role="status"></p><div id="mapViewList"></div>'+btn('mapViewBack','Back to menu'));
@@ -966,12 +986,13 @@ function mapViewsMenu(message=''){
   const info=document.createElement('p');info.textContent='Zoom '+r.k.toFixed(1)+'× · '+r.x.toFixed(2)+', '+r.y.toFixed(2);
   const actions=document.createElement('div');actions.className='checkpointButtons';
   const open=document.createElement('button');open.className='primary';open.textContent='Open view';open.onclick=()=>{
-    focus=0;intervening=false;clearChoice();close();refreshArea();if(r.global)fullView();else{view={x:r.x,y:r.y,k:r.k};boundView();}invalidate();save();notify('Opened '+r.label);
+    focus=0;intervening=false;clearChoice();clearLocatedCity();close();refreshArea();if(r.global)fullView();else{view={x:r.x,y:r.y,k:r.k};boundView();}invalidate();save();notify('Opened '+r.label);
   };
   const remove=document.createElement('button');remove.textContent='Remove';remove.onclick=()=>{
    if(writeMapViews(rows.filter((_,n)=>n!==i)))mapViewsMenu('Removed '+r.label+'.');else $('mapViewStatus').textContent='Unable to remove in this browser.';
   };
-  actions.append(open,remove);section.append(title,info,actions);list.append(section);
+  const edit=document.createElement('button');edit.textContent='Edit view';edit.onclick=()=>editMapView(rows,i);
+  actions.append(open,edit,remove);section.append(title,info,actions);list.append(section);
  }
  if(!rows.length){const p=document.createElement('p');p.textContent='No map views saved yet.';list.append(p);}
  $('mapViewBack').onclick=menu;

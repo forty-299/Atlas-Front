@@ -310,3 +310,10 @@ body:not(.active) #signature{top:auto;bottom:calc(var(--bottom) + 18px);left:var
 /* Native-resolution geographic names are above the map, but never intercept
    pan, zoom, selection, or any control. The layer is rebuilt with the map. */
 #countryLabels{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}
+
+/* Saved view names can contain 60 unbroken characters. Keep the panel
+   within its viewport, with usable inputs and wrapping action buttons. */
+#dialog #mapViewList,#dialog #mapViewList .allianceCard{min-width:0;max-width:100%;overflow-wrap:anywhere}
+#dialog #mapViewList h3,#dialog #mapViewStatus,#dialog #editMapViewStatus{overflow-wrap:anywhere;min-width:0}
+#dialog #mapViewName,#dialog #editMapViewName{display:block;width:100%;min-width:0;box-sizing:border-box;min-height:42px;padding:10px 12px;background:#102133;color:#edf4fb;border:1px solid #587486;border-radius:7px;font:inherit;user-select:text}
+#dialog #mapViewList .checkpointButtons button{flex:1 1 96px;min-width:0;white-space:normal}
