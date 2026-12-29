@@ -78,7 +78,8 @@ function cityPlacesInRect(places,x0,y0,x1,y1){
  // Final toPixel/fits clipping uses the prior exact screen-space conditions.
  matches.sort((a,b)=>a.i-b.i);return matches.map(p=>p.row);
 }
-function drawExtraCities(g,k){
+// Text uses the crisp geography layer; the dots and their priority remain on the map.
+function drawExtraCities(g,k,textLayer=g){
   if(!settings.cities||settings.capitalCitiesOnly===true||k<35)return;
   // Expand the same 30px screen margin conservatively; final fits() stays unchanged.
   let places=mapPlaces;
@@ -92,11 +93,11 @@ function drawExtraCities(g,k){
     const markers=settings.cityMarkersOnly===true,width=markers?8:name.length*6+6;
     if(labels.some(l=>Math.abs(l.x-a)<(l.width+width)/2&&Math.abs(l.y-b)<20))continue;
     dot(g,a,b,1.8,'#f3e2b4','#203046',1);
-    if(!markers)nameAt(g,name,a,b+11,'600 10px Inter,Arial','#e7edf1','#1b2938ae',2.3);
+    if(!markers)nameAt(textLayer,name,a,b+11,'600 10px Inter,Arial','#e7edf1','#1b2938ae',2.3);
     labels.push({x:a,y:b+(markers?0:8),width});
   }
 }
-function drawMapCities(g,k){
+function drawMapCities(g,k,textLayer=g){
   if(settings.cities&&k>7){
     for(const key of powers)if(!warAt(world,key)){
       const towns=atlas[key].cities;
@@ -106,12 +107,12 @@ function drawMapCities(g,k){
         const markers=settings.cityMarkersOnly===true,width=markers?10:name.length*7+7;
         if(labels.some(l=>Math.abs(l.x-a)<(l.width+width)/2&&Math.abs(l.y-b)<25))continue;
         dot(g,a,b,j?2.6:3.7,'#ffedb8','#203046',1.4);
-        if(!markers)nameAt(g,name,a,b+13,'700 12px Inter,Arial','#fcfaff','#1b2938ae',3);
+        if(!markers)nameAt(textLayer,name,a,b+13,'700 12px Inter,Arial','#fcfaff','#1b2938ae',3);
         labels.push({x:a,y:b+(markers?0:9),width});
       }
     }
   }
-  drawExtraCities(g,k);
+  drawExtraCities(g,k,textLayer);
 }
 function initGeometry(){
   initCartography();
@@ -513,7 +514,7 @@ function drawMap(){
     g.textAlign='center';g.fillStyle='#9ccce587';g.font='italic '+clamp(k*2.8,11,15)+'px Georgia';
     g.fillText(str,a,b,Math.min(k*(k<8?27:11),190));
   }
-  drawMapCities(g,k);
+  drawMapCities(g,k,labelPaint);
   for(const c of Object.values(world.revolts?.civil||{})){
     if(!paths[c.key])continue;const [x,y]=toPixel(...paths[c.key].center);if(!fits(x,y,30))continue;
     const label='CIVIL WAR · '+Math.round(c.support*100)+'%';
