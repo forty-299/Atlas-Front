@@ -542,23 +542,41 @@ function civicConstructionMenu(){
  $('constructionReturn').onclick=()=>{close();if(!playing)toggle()};
  $('constructionBack').onclick=civicDashboardMenu;refresh();
 }
+// Read-only project-type breakdown of the current sovereign directory.
+function civicServiceRows(rows,service='all',status='all',sort='active'){
+ const valid=Object.hasOwn(CIVIC_TYPES,service),level=r=>valid?r.levels[service]:r.completed,active=r=>valid?Number(Boolean(r.projects[service])):r.active;
+ return rows.filter(r=>status==='all'||(status==='active'?active(r)>0:status==='completed'?level(r)>0:!active(r)&&!level(r))).sort((a,b)=>(sort==='active'?active(b)-active(a)||level(b)-level(a):sort==='completed'?level(b)-level(a)||active(b)-active(a):0)||a.name.localeCompare(b.name));
+}
+function civicServiceTotals(rows){
+ return Object.entries(CIVIC_TYPES).map(([type,def])=>({type,label:def.label,levels:rows.reduce((n,r)=>n+r.levels[type],0),maximum:rows.length*MAX_CIVIC_LEVEL,active:rows.reduce((n,r)=>n+Number(Boolean(r.projects[type])),0)}));
+}
 function civicDashboardMenu(){
  const active=civicDashboard(world,'','active'),all=civicDashboard(world);
- pop('World development','<p>'+all.reduce((n,r)=>n+r.completed,0)+' civilian upgrades completed · '+active.reduce((n,r)=>n+r.active,0)+' under construction in '+active.length+' nations</p>'+btn('showCivicMap',settings.civicView?'Return to political map':'Show development map',true)+btn('compareCivic','Compare two countries')+btn('constructionQueue','Construction queue · '+active.reduce((n,r)=>n+r.active,0))+btn('worldCivicHistory','Project history')+'<input id="civicQuery" type="search" placeholder="Find a nation" aria-label="Find a nation"><div class="ledgerFilters"><label>Show<select id="civicFilter"><option value="all">All nations</option><option value="active">Under construction</option><option value="completed">Completed upgrades</option><option value="untouched">No projects yet</option></select></label><label>Sort<select id="civicSort"><option value="active">Most active</option><option value="completed">Most developed</option><option value="name">Name A–Z</option></select></label></div><small id="civicCount"></small><div id="civicList"></div>'+btn('civicDashboardBack','Back to menu',true));
+ pop('World development','<p>'+all.reduce((n,r)=>n+r.completed,0)+' civilian upgrades completed · '+active.reduce((n,r)=>n+r.active,0)+' under construction in '+active.length+' nations</p>'+btn('showCivicMap',settings.civicView?'Return to political map':'Show development map',true)+btn('compareCivic','Compare two countries')+btn('constructionQueue','Construction queue · '+active.reduce((n,r)=>n+r.active,0))+btn('worldCivicHistory','Project history')+'<div class="civicCards" id="civicServiceTotals" aria-label="World service totals"></div><input id="civicQuery" type="search" placeholder="Find a nation" aria-label="Find a nation"><label>Service<select id="civicService"><option value="all">All public services</option>'+Object.entries(CIVIC_TYPES).map(([type,def])=>'<option value="'+type+'">'+escapeLabel(def.label)+'</option>').join('')+'</select></label><div class="ledgerFilters"><label>Show<select id="civicFilter"><option value="all">All nations</option><option value="active">Under construction</option><option value="completed">Completed upgrades</option><option value="untouched">No projects yet</option></select></label><label>Sort<select id="civicSort"><option value="active">Most active</option><option value="completed">Most developed</option><option value="name">Name A–Z</option></select></label></div><small id="civicCount"></small><div id="civicList"></div>'+btn('civicDashboardBack','Back to menu',true));
+ const totals=civicServiceTotals(all).map(r=>{
+  const card=document.createElement('section');card.className='civicCard';
+  const title=document.createElement('strong');title.textContent=r.label;
+  const label=document.createElement('small');label.textContent=r.levels+' / '+r.maximum+' world levels · '+r.active+' building';
+  const bar=document.createElement('progress');bar.max=Math.max(1,r.maximum);bar.value=r.levels;bar.setAttribute('aria-label',r.label+' total fictional world levels');
+  const filter=document.createElement('button');filter.textContent='Browse '+r.label.toLowerCase();filter.onclick=()=>{$('civicService').value=r.type;refresh();};
+  card.append(title,label,bar,filter);return card;
+ });
+ $('civicServiceTotals').replaceChildren(...totals);
  function refresh(){
-  const rows=civicDashboard(world,$('civicQuery').value,$('civicFilter').value,$('civicSort').value);
+  const service=$('civicService').value;
+  const rows=civicServiceRows(civicDashboard(world,$('civicQuery').value,'all','name'),service,$('civicFilter').value,$('civicSort').value);
   $('civicCount').textContent=rows.length+' of '+all.length+' nations';
   const nodes=rows.map(r=>{
    const b=document.createElement('button');b.className='ledgerRow';b.dataset.civicKey=r.key;
    const flag=document.createElement('span');flag.innerHTML=worldFlag(r.key);
    const ident=document.createElement('span');ident.className='ledgerIdentity';const title=document.createElement('strong');title.textContent=r.name;
-   const sub=document.createElement('small');sub.textContent=r.completed+' / 15 upgrades · '+r.active+' building';ident.append(title,sub);
+   const sub=document.createElement('small');sub.textContent=service==='all'?r.completed+' / 15 upgrades · '+r.active+' building':CIVIC_TYPES[service].label+' '+r.levels[service]+' / '+MAX_CIVIC_LEVEL+(r.projects[service]?' · building':'');ident.append(title,sub);
    const balance=document.createElement('span');balance.className='ledgerBalance';balance.textContent=r.credits.toLocaleString()+' credits';b.append(flag,ident,balance);return b;
   });
   if(!nodes.length){const p=document.createElement('p');p.textContent='No nations match.';nodes.push(p);}
   $('civicList').replaceChildren(...nodes);
  }
- $('civicQuery').oninput=refresh;$('civicFilter').onchange=refresh;$('civicSort').onchange=refresh;
+ $('civicQuery').oninput=refresh;$('civicFilter').onchange=refresh;$('civicSort').onchange=refresh;$('civicService').onchange=refresh;
  $('civicList').onclick=e=>{const row=e.target.closest('[data-civic-key]');if(row)civicMenu(row.dataset.civicKey);};
  $('showCivicMap').onclick=()=>{setMapColorMode(settings.civicView?'political':'civic');focus=0;intervening=false;close();fullView();invalidate();save()};
  $('compareCivic').onclick=civicComparisonMenu;
