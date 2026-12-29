@@ -468,23 +468,36 @@ function allianceRenameMenu(key){
   $('allianceNameCancel').onclick=allianceMenu;
   $('allianceNameSave').onclick=()=>{const error=renameAlliance(world,key,$('allianceNameInput').value);if(error){$('allianceNameError').textContent=error;return;}save();invalidate();allianceMenu();};
 }
+// Read-only directory scopes to bookmarked sovereigns when requested.
+function relationDirectory(rows,query='',relation='all',onlyBookmarks=false,bookmarks=[]){
+ const marked=new Set(bookmarks);
+ return filterNationRelations(rows,query,relation).filter(r=>!onlyBookmarks||marked.has(r.key));
+}
 function relationsMenu(key){
  key=owner(key);if(!key)return;
- const rows=nationRelations(world,key),counts={allied:0,neutral:0,conflict:0};
+ const rows=nationRelations(world,key),bookmarks=observerBookmarks(world),marked=new Set(bookmarks),counts={allied:0,neutral:0,conflict:0};
  rows.forEach(r=>counts[r.relation]++);
  const labels={allied:'Allied',neutral:'Neutral',conflict:'At war'};
  pop(name(key)+' · Relations','<p>Current fictional world relations at '+fmt(world.time)+'. Neutral means no shared alliance or active conflict with this nation.</p>'+
   '<div class="relationTotals"><b>'+counts.allied+' Allied</b><b>'+counts.neutral+' Neutral</b><b>'+counts.conflict+' At war</b></div>'+
   '<input id="relationQuery" type="search" placeholder="Country, capital or alliance" aria-label="Filter relations" autocomplete="off">'+
   '<label>Relationship<select id="relationKind"><option value="all">All nations</option><option value="allied">Allied</option><option value="neutral">Neutral</option><option value="conflict">At war</option></select></label>'+
-  '<small id="relationMatches" role="status"></small><div id="relationResults" aria-label="Diplomatic relations"></div>'+btn('relationsBack','Back to country',true));
- function refresh(){
-  const matches=filterNationRelations(rows,$('relationQuery').value,$('relationKind').value);
-  $('relationMatches').textContent=matches.length+' of '+rows.length+' other nations';
-  $('relationResults').innerHTML=matches.map(r=>'<button class="ledgerRow" data-relation-key="'+r.key+'">'+worldFlag(r.key)+'<span class="ledgerIdentity"><strong>'+escapeLabel(r.name)+'</strong><small>'+escapeLabel(r.allianceLabel||r.capital)+'</small></span><span class="relationBadge '+r.relation+'">'+labels[r.relation]+'</span></button>').join('')||'<p>No matching nations.</p>';
+  '<label class="bookmarkFilter"><input id="relationBookmarks" type="checkbox"> Bookmarked nations only</label>'+
+  '<small id="relationMatches" role="status"></small><div class="civicPager"><button type="button" id="relationPrev">Previous page</button><button type="button" id="relationNext">Next page</button></div><div id="relationResults" aria-label="Diplomatic relations"></div>'+btn('relationsBack','Back to country',true));
+ let page=0,matches=[];
+ function renderPage(){
+  const p=civicPage(matches,page);page=p.current;
+  $('relationMatches').textContent=p.total?p.first+'–'+p.last+' of '+p.total+' matching nations · page '+(page+1)+' / '+p.pages:'0 matching nations';
+  $('relationPrev').disabled=page===0;$('relationNext').disabled=page+1>=p.pages;
+  $('relationResults').innerHTML=p.rows.map(r=>'<button class="ledgerRow" data-relation-key="'+r.key+'">'+worldFlag(r.key)+'<span class="ledgerIdentity"><strong>'+(marked.has(r.key)?'★ ':'')+escapeLabel(r.name)+'</strong><small>'+escapeLabel(r.allianceLabel||r.capital)+'</small></span><span class="relationBadge '+r.relation+'">'+labels[r.relation]+'</span></button>').join('')||'<p>No matching nations.</p>';
   $('relationResults').scrollTop=0;
  }
- $('relationQuery').oninput=refresh;$('relationKind').onchange=refresh;
+ function refresh(){
+  matches=relationDirectory(rows,$('relationQuery').value,$('relationKind').value,$('relationBookmarks').checked,bookmarks);
+  page=0;renderPage();
+ }
+ $('relationPrev').onclick=()=>{page--;renderPage()};$('relationNext').onclick=()=>{page++;renderPage()};
+ $('relationQuery').oninput=refresh;$('relationKind').onchange=refresh;$('relationBookmarks').onchange=refresh;
  $('relationResults').onclick=e=>{const b=e.target.closest('[data-relation-key]');if(b)inspectNation(b.dataset.relationKey)};
  $('relationsBack').onclick=()=>inspectNation(key);refresh();
 }
