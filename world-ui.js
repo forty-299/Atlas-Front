@@ -254,8 +254,9 @@ function cityPinPosition(x,y,width,height,top,bottom){
 function positionCityPin(){
  if(!locatedCity)return;
  const pin=$('cityPin'),[x,y]=toPixel(locatedCity.x,locatedCity.y);
- const layout=[x,y,W,H,cx,cy];if(cityPinLayout&&layout.every((v,i)=>v===cityPinLayout[i]))return;cityPinLayout=layout;
- const p=cityPinPosition(x,y,W,H,$('head').getBoundingClientRect().bottom,mapBottom());
+ const topEdge=$('head').getBoundingClientRect().bottom,bottomEdge=mapBottom();
+ const layout=[x,y,W,H,cx,cy,topEdge,bottomEdge];if(cityPinLayout&&layout.every((v,i)=>v===cityPinLayout[i]))return;cityPinLayout=layout;
+ const p=cityPinPosition(x,y,W,H,topEdge,bottomEdge);
  if(!p){if(!pin.hidden)pin.hidden=true;return;}
  const left=p.left+'px',top=p.top+'px',offset=p.offset+'px';
  if(pin.style.left!==left)pin.style.left=left;
@@ -265,12 +266,19 @@ function positionCityPin(){
 }
 function clearLocatedCity(){locatedCity=cityPinLayout=null;$('cityPin').hidden=true;}
 function setLocatedCity(r){
- cityPinLayout=null;locatedCity={x:r.x,y:r.y,name:r.name,country:r.country};
- $('cityPinName').textContent=r.name;$('cityPinName').title=r.name+' · '+r.country;positionCityPin();
+ cityPinLayout=null;locatedCity={x:r.x,y:r.y,name:r.name,country:r.country,code:r.code};
+ $('cityPinName').textContent=r.name;$('cityPinName').title=r.name+' · '+r.country+' · Pin options';$('cityPinName').setAttribute('aria-label',r.name+' · Pin options');positionCityPin();
+}
+// Recenter the retained geographic location, even if the pin is off-screen.
+function centerLocatedCity(r){
+ if(!r||![r.x,r.y].every(Number.isFinite))return;
+ focus=0;intervening=false;clearChoice();close();refreshArea();view={x:r.x,y:r.y,k:Math.max(fitZoom,220)};boundView();setLocatedCity(r);invalidate();save();notify('Centered on '+r.name+' · '+r.country);
 }
 function cityMenu(){
  const cities=cityDirectory(),cityIndex=citySearchIndex(cities);
- pop('Find a city','<p>Explore mapped capitals and other towns. Select a place to center and mark it independently of map layers. The pin clears when you select a country or return to Full world; no political or world changes.</p><input id="cityQuery" type="search" aria-label="Search cities" placeholder="City or country" autocomplete="off"><label class="bookmarkFilter"><input id="capitalOnly" type="checkbox"> Capitals only</label><small id="cityCount" role="status"></small><div style="display:flex;gap:8px"><button type="button" id="cityPrev" style="flex:1">Previous page</button><button type="button" id="cityNext" style="flex:1">Next page</button></div><div id="searchList" aria-label="City results"></div>'+ (locatedCity?btn('cityClearPin','Clear city pin'):'')+btn('cityBack','Find a country')+btn('cityMenuBack','Back to menu'));
+ const pin=locatedCity,root=pin?owner(pin.code):null;
+ const pinActions=pin?'<section class="civicCard"><strong>Pinned city</strong><p>'+escapeLabel(pin.name)+' · '+escapeLabel(pin.country)+'</p>'+btn('cityReturnPin','Return to pinned city',true)+(root&&powers.includes(root)?btn('cityCountryPin','Open '+escapeLabel(name(root))+' country profile'):'')+btn('cityClearPin','Clear city pin')+'</section>':'';
+ pop('Find a city',pinActions+'<p>Explore mapped capitals and other towns. Select a place to center and mark it independently of map layers. The pin clears when you select a country or return to Full world; no political or world changes.</p><input id="cityQuery" type="search" aria-label="Search cities" placeholder="City or country" autocomplete="off"><label class="bookmarkFilter"><input id="capitalOnly" type="checkbox"> Capitals only</label><small id="cityCount" role="status"></small><div style="display:flex;gap:8px"><button type="button" id="cityPrev" style="flex:1">Previous page</button><button type="button" id="cityNext" style="flex:1">Next page</button></div><div id="searchList" aria-label="City results"></div>'+btn('cityBack','Find a country')+btn('cityMenuBack','Back to menu'));
  let shown=[],matches=[],page=0;
  function renderPage(){
   const p=cityPage(matches,page);page=p.current;shown=p.rows;
@@ -285,8 +293,10 @@ function cityMenu(){
  $('cityPrev').onclick=()=>{if(page>0){page--;renderPage();}};
  $('cityNext').onclick=()=>{if(page+1<Math.ceil(matches.length/80)){page++;renderPage();}};
  $('searchList').onclick=e=>{const b=e.target.closest('[data-city]');if(!b)return;const r=shown[Number(b.dataset.city)];if(!r)return;
-  focus=0;intervening=false;clearChoice();close();refreshArea();view={x:r.x,y:r.y,k:Math.max(fitZoom,220)};boundView();setLocatedCity(r);invalidate();save();notify('Centered on '+r.name+' · '+r.country);
+  centerLocatedCity(r);
  };
+ if($('cityReturnPin'))$('cityReturnPin').onclick=()=>centerLocatedCity(locatedCity);
+ if($('cityCountryPin'))$('cityCountryPin').onclick=()=>{const key=owner(locatedCity?.code);if(key&&powers.includes(key)){clearLocatedCity();inspectNation(key);}else cityMenu();};
  if($('cityClearPin'))$('cityClearPin').onclick=()=>{clearLocatedCity();cityMenu();};
  $('cityBack').onclick=()=>picker();$('cityMenuBack').onclick=menu;refresh();$('cityQuery').focus();
 }
@@ -1201,6 +1211,7 @@ worldNames.forEach((name,i)=>{
 });
 $('spawnMenu').onclick=spawnMenu;
 $('cityPinClose').onclick=clearLocatedCity;
+$('cityPinName').onclick=cityMenu;
 $('home').onclick=overview;
 $('focus').onclick=()=>{const s=current();if(s)frameFront(s);else if(picks.some(Boolean))frameKeys(picks.filter(Boolean));else if(world.wars.length)enter(world.wars[0]);else fullView()};
 $('worldMode').onclick=modes;$('back').onclick=menu;$('help').onclick=guide;
