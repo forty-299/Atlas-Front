@@ -1,8 +1,8 @@
 # Atlas Front · World Command
 
-**Forty Studios — v55: Construction Directory**
+**Forty Studios — v56: Civilian Budget Planner**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v55 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v55.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v56 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v56.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
 
@@ -13,6 +13,10 @@ Open Settings in World Command or Skirmish, or Game menu in Campaign.
 Leave the graphics profile and Render scale on Auto to start from the local calibration result. During play, two slow seconds lower the render scale one step. Six healthy seconds restore a step up to the calibrated limit. The lowest automatic scale is 60% before the pixel cap.
 
 Low lag caps the scale at 72% and 1.1 million pixels. Balanced caps it at 86% and 2.1 million pixels. Full uses the graphics profile’s resolution. These choices are saved locally. A manual graphics profile disables automatic scaling. Fixed scale choices still apply. Simulation rules and the number of simulated objects stay the same.
+
+## New in v56
+
+- Plan several civilian upgrades before spending credits. The planner shows combined cost, remaining treasury and time until all projects finish. Insufficient funding prevents the entire plan; approved projects use the same existing construction, refund and history rules. No new military or real-world effects.
 
 ## New in v55
 

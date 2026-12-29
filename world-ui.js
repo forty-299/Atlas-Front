@@ -500,7 +500,7 @@ function civicMenu(key){
    (p?'<progress max="100" value="'+Math.round(civicProgress(world,p)*100)+'"></progress><small>'+Math.round(civicProgress(world,p)*100)+'% built · '+Math.max(0,Math.ceil(p.finish-world.time))+' world seconds remaining</small><button data-civic-cancel="'+type+'">Cancel · Refund '+civicRefund(world,p)+' credits</button>':
     level===MAX_CIVIC_LEVEL?'<small>Fully developed</small>': '<p>Level '+next+' · '+(d.cost*next).toLocaleString()+' credits · '+(d.duration*next)+' world seconds</p><button data-civic-start="'+type+'" '+(quote.error?'disabled':'')+' class="primary">Fund project</button>'+(quote.error?'<small>'+escapeLabel(quote.error)+'</small>':''))+'</section>';
  }).join('');
- pop(name(key)+' · Civic development','<p><strong>'+s.completed+' / 15 upgrades completed · '+s.active+' building</strong><br>'+treasury(world,key).toLocaleString()+' fictional credits available.</p><p>Develop public services using the nation’s treasury. Projects advance only while world time runs. These are game-only levels, not real national statistics; they have no military effects.</p><div class="civicCards" id="civicCards">'+cards+'</div><p id="civicStatus" role="status"></p>'+btn('civicContinue','Return to running world',true) +btn('civicHistory','Project history')+btn('civicWorld','World development')+btn('civicBack','Back to country'));
+ pop(name(key)+' · Civic development','<p><strong>'+s.completed+' / 15 upgrades completed · '+s.active+' building</strong><br>'+treasury(world,key).toLocaleString()+' fictional credits available.</p><p>Develop public services using the nation’s treasury. Projects advance only while world time runs. These are game-only levels, not real national statistics; they have no military effects.</p><div class="civicCards" id="civicCards">'+cards+'</div><p id="civicStatus" role="status"></p>'+btn('civicContinue','Return to running world',true) +btn('civicPlan','Plan multiple upgrades')+btn('civicHistory','Project history')+btn('civicWorld','World development')+btn('civicBack','Back to country'));
  $('civicCards').onclick=e=>{
   const start=e.target.closest('[data-civic-start]'),cancel=e.target.closest('[data-civic-cancel]');
   if(!start&&!cancel)return;
@@ -511,7 +511,41 @@ function civicMenu(key){
  };
  $('civicBack').onclick=()=>inspectNation(key);$('civicWorld').onclick=civicDashboardMenu;
  $('civicHistory').onclick=()=>timelineMenu(key,'civic',()=>civicMenu(key));
+ $('civicPlan').onclick=()=>civicPlanMenu(key);
  $('civicContinue').onclick=()=>{close();if(!playing)toggle();};
+}
+// Preview simultaneous civilian upgrades using the existing project rules.
+function civicPlanData(w,key,types){
+ const root=sovereign(w,key),chosen=Array.isArray(types)?[...new Set(types)]:[],balance=treasury(w,root);
+ if(!root||!powers.includes(root)||!chosen.length)return {error:'Select at least one available upgrade.'};
+ const rows=chosen.map(type=>civicPreview(w,root,type));
+ const invalid=rows.find(r=>r.error);if(invalid)return {error:invalid.error};
+ const cost=rows.reduce((sum,r)=>sum+r.cost,0),duration=Math.max(...rows.map(r=>r.duration));
+ return {root,rows,cost,duration,balance,after:balance-cost,error:balance<cost?'Combined cost exceeds available fictional credits.':''};
+}
+function fundCivicPlan(w,key,types){
+ const plan=civicPlanData(w,key,types);if(plan.error)return plan.error;
+ // Unique service types, distinct projects and sufficient combined balance are
+ // validated before any project or treasury is changed.
+ for(const row of plan.rows){const error=startCivicProject(w,plan.root,row.type);if(error)throw new Error(error);}
+ return '';
+}
+function civicPlanMenu(key){
+ key=owner(key);if(!key){civicDashboardMenu();return;}
+ const choices=Object.entries(CIVIC_TYPES).map(([type,def])=>{
+  const row=civicPreview(world,key,type);
+  return '<section class="civicCard"><label><input type="checkbox" data-plan-type="'+type+'" '+(row.error?'disabled':'')+'> '+escapeLabel(def.label)+'</label><small>'+escapeLabel(row.error||('Level '+row.level+' · '+row.cost.toLocaleString()+' credits · '+row.duration+' world seconds'))+'</small></section>';
+ }).join('');
+ pop(name(key)+' · Civilian budget planner','<p>Choose upgrades to fund together. All selected projects start at the same world time; no credits are spent until you confirm.</p><div class="civicCards" id="civicPlanChoices">'+choices+'</div><p id="civicPlanTotal" role="status"></p>'+btn('civicPlanFund','Fund selected upgrades',true)+btn('civicPlanBack','Back to civic development'));
+ const selected=()=>[...$('civicPlanChoices').querySelectorAll('[data-plan-type]:checked')].map(b=>b.dataset.planType);
+ function refresh(){
+  const p=civicPlanData(world,key,selected());
+  $('civicPlanTotal').textContent=(p.rows?p.rows.length+' upgrades · '+p.cost.toLocaleString()+' credits · '+p.duration+' world seconds until all complete · '+p.after.toLocaleString()+' credits remaining. ':'')+(p.error||'');
+  $('civicPlanFund').disabled=Boolean(p.error);
+ }
+ $('civicPlanChoices').onchange=refresh;
+ $('civicPlanFund').onclick=()=>{const error=fundCivicPlan(world,key,selected());if(error){refresh();return;}save();invalidate();civicMenu(key);$('civicStatus').textContent='Selected upgrades funded. Resume the world to build.';};
+ $('civicPlanBack').onclick=()=>civicMenu(key);refresh();
 }
 // Compare two sovereigns using only fictional civic and treasury state.
 function civicCompareData(w,a,b){
