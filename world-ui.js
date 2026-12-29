@@ -274,12 +274,24 @@ function centerLocatedCity(r){
  if(!r||![r.x,r.y].every(Number.isFinite))return;
  focus=0;intervening=false;clearChoice();close();refreshArea();view={x:r.x,y:r.y,k:Math.max(fitZoom,220)};boundView();setLocatedCity(r);invalidate();save();notify('Centered on '+r.name+' · '+r.country);
 }
-function cityMenu(){
+function cityScope(rows,code=''){
+ return !code?rows:rows.filter(r=>r.code===code);
+}
+function cityScopeOptions(rows){
+ return Array.from(new Map(rows.map(r=>[r.code,{code:r.code,name:r.country}])).values()).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function cityMenu(initialCode=''){
  const cities=cityDirectory(),cityIndex=citySearchIndex(cities);
+ // These are original mapped geographic areas, independent of changing sandbox politics.
+ const countries=cityScopeOptions(cities);
+ const start=typeof initialCode==='string'&&countries.some(r=>r.code===initialCode)?initialCode:'';
+ const countryOptions='<option value="">All mapped countries</option>'+countries.map(r=>'<option value="'+escapeLabel(r.code)+'">'+escapeLabel(r.name)+'</option>').join('');
+
  const pin=locatedCity,root=pin?owner(pin.code):null;
  const pinActions=pin?'<section class="civicCard"><strong>Pinned city</strong><p>'+escapeLabel(pin.name)+' · '+escapeLabel(pin.country)+'</p>'+btn('cityReturnPin','Return to pinned city',true)+(root&&powers.includes(root)?btn('cityCountryPin','Open '+escapeLabel(name(root))+' country profile'):'')+btn('cityClearPin','Clear city pin')+'</section>':'';
- pop('Find a city',pinActions+'<p>Explore mapped capitals and other towns. Select a place to center and mark it independently of map layers. The pin clears when you select a country or return to Full world; no political or world changes.</p><input id="cityQuery" type="search" aria-label="Search cities" placeholder="City or country" autocomplete="off"><label class="bookmarkFilter"><input id="capitalOnly" type="checkbox"> Capitals only</label><small id="cityCount" role="status"></small><div style="display:flex;gap:8px"><button type="button" id="cityPrev" style="flex:1">Previous page</button><button type="button" id="cityNext" style="flex:1">Next page</button></div><div id="searchList" aria-label="City results"></div>'+btn('cityBack','Find a country')+btn('cityMenuBack','Back to menu'));
- let shown=[],matches=[],page=0;
+ pop('Find a city',pinActions+'<p>Explore mapped capitals and other towns. Select a place to center and mark it independently of map layers. The pin clears when you select a country or return to Full world; no political or world changes.</p><label>Mapped country<select id="cityCountry">'+countryOptions+'</select></label><p>Country scope uses original geography, not current ownership.</p><input id="cityQuery" type="search" aria-label="Search cities" placeholder="City or country" autocomplete="off"><label class="bookmarkFilter"><input id="capitalOnly" type="checkbox"> Capitals only</label><small id="cityCount" role="status"></small><div style="display:flex;gap:8px"><button type="button" id="cityPrev" style="flex:1">Previous page</button><button type="button" id="cityNext" style="flex:1">Next page</button></div><div id="searchList" aria-label="City results"></div>'+btn('cityBack','Find a country')+(start?btn('cityProfileBack','Back to country profile'):'')+btn('cityMenuBack','Back to menu'));
+ let shown=[],matches=[],page=0,scoped=cities,scopedIndex=cityIndex,lastScope=null;
+ $('cityCountry').value=start;
  function renderPage(){
   const p=cityPage(matches,page);page=p.current;shown=p.rows;
   $('cityCount').textContent=p.total?(p.first+'–'+p.last+' of '+p.total+' '+(p.total===1?'place':'places')+' · page '+(page+1)+' / '+p.pages):'0 places';
@@ -288,8 +300,12 @@ function cityMenu(){
   if(!buttons.length){const p=document.createElement('p');p.textContent='No matching city on this map.';buttons.push(p);}
   $('searchList').replaceChildren(...buttons);$('searchList').scrollTop=0;
  }
- function refresh(){matches=citySearch(cities,$('cityQuery').value,$('capitalOnly').checked,cityIndex);page=0;renderPage();}
- $('cityQuery').oninput=refresh;$('capitalOnly').onchange=refresh;
+ function refresh(){
+  const code=$('cityCountry').value;
+  if(code!==lastScope){lastScope=code;scoped=cityScope(cities,code);scopedIndex=code?citySearchIndex(scoped):cityIndex;}
+  matches=citySearch(scoped,$('cityQuery').value,$('capitalOnly').checked,scopedIndex);page=0;renderPage();
+ }
+ $('cityQuery').oninput=refresh;$('capitalOnly').onchange=refresh;$('cityCountry').onchange=refresh;
  $('cityPrev').onclick=()=>{if(page>0){page--;renderPage();}};
  $('cityNext').onclick=()=>{if(page+1<Math.ceil(matches.length/80)){page++;renderPage();}};
  $('searchList').onclick=e=>{const b=e.target.closest('[data-city]');if(!b)return;const r=shown[Number(b.dataset.city)];if(!r)return;
@@ -298,6 +314,7 @@ function cityMenu(){
  if($('cityReturnPin'))$('cityReturnPin').onclick=()=>centerLocatedCity(locatedCity);
  if($('cityCountryPin'))$('cityCountryPin').onclick=()=>{const key=owner(locatedCity?.code);if(key&&powers.includes(key)){clearLocatedCity();inspectNation(key);}else cityMenu();};
  if($('cityClearPin'))$('cityClearPin').onclick=()=>{clearLocatedCity();cityMenu();};
+ if($('cityProfileBack'))$('cityProfileBack').onclick=()=>inspectNation(start);
  $('cityBack').onclick=()=>picker();$('cityMenuBack').onclick=menu;refresh();$('cityQuery').focus();
 }
 function peaceDialog(s){
@@ -779,7 +796,7 @@ function inspectNation(key){
       btn('nationAlliance','Form / join alliance')+(group?btn('nationLeave','Leave alliance'):'')+btn('nationRevolt',civil?'View civil war':'Revolts and flags'))+
     nationInspectorGroup('sandbox','Other sandbox tools',btn('nationForces',battle?'Place spawners':'Standing forces · '+counts[1]+' units'))+
     nationInspectorGroup('records','History and regions',
-      btn('nationRegions','Settled regions · '+settledRegionRows(world,key).length)+btn('nationHistory','Diplomatic timeline · '+diplomacyHistory(world,key).length))+
+      btn('nationRegions','Settled regions · '+settledRegionRows(world,key).length)+btn('nationHistory','Diplomatic timeline · '+diplomacyHistory(world,key).length)+btn('nationCities','Explore mapped cities'))+
     btn('nationBack','Close'));
   $('dialog').querySelectorAll('[data-nation-group]').forEach(el=>el.addEventListener('toggle',()=>{
     if(el.open)nationOpenGroups.add(el.dataset.nationGroup);else nationOpenGroups.delete(el.dataset.nationGroup);
@@ -802,6 +819,7 @@ function inspectNation(key){
   $('nationRelations').onclick=()=>relationsMenu(key);
   $('nationRegions').onclick=()=>settledRegionsMenu(key);
   $('nationHistory').onclick=()=>timelineMenu(key);
+  $('nationCities').onclick=()=>cityMenu(key);
   $('nationCenter').onclick=()=>{close();frameKeys([key]);invalidate();save()};
   $('nationBack').onclick=close;
 }
