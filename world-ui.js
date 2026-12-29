@@ -658,6 +658,12 @@ function nationNameMenu(key){
  $('nationNameValue').oninput=validate;$('nationNameApply').onclick=()=>commit($('nationNameValue').value);
  $('nationNameDefault').onclick=()=>commit(null);$('nationNameBack').onclick=()=>inspectNation(key);validate();
 }
+// Native disclosure groups organize the existing observer controls. Only UI
+// preferences are retained for this tab; no world/save/simulation state changes.
+const nationOpenGroups=new Set();
+function nationInspectorGroup(id,label,content,opened=nationOpenGroups){
+ return '<details class="nationGroup" data-nation-group="'+id+'"'+(opened.has(id)?' open':'')+'><summary>'+label+'</summary><div class="nationGroupBody">'+content+'</div></details>';
+}
 function inspectNation(key){
   key=owner(key);if(!key)return;
   focus=0;intervening=false;peaceTool=null;diplomacyTarget=null;picks=[key,null];next=1;
@@ -666,12 +672,21 @@ function inspectNation(key){
   const civil=civilForOwner(world,key),battle=warAt(world,key),group=allianceOf(world,key),counts=savedCounts(world,key)||[0,0],plan=world.ai.plans.find(p=>p.a===key);
   pop(name(key)+' · Politics','<div class="countrySummary">'+worldFlag(key)+'<div><strong>'+name(key)+'</strong><small>'+(nationNameOverride(world,key)?'Original: '+escapeLabel(atlas[key].name)+' · ':'')+(civil?'Civil war · '+Math.round(civil.support*100)+'% rebel support':battle?'At war':group?escapeLabel(allianceLabel(world,group)):'Independent · at peace')+' · '+territoriesOf(world,key).length+' territories</small></div></div>'+(plan?'<p>AI justification: '+name(plan.b)+' · '+Math.max(0,Math.ceil(plan.ready-world.time))+'s remaining</p>':'')+
     (settings.civicView?'<p id="nationCivicPeek" style="white-space:pre-line;font-variant-numeric:tabular-nums"></p>':'')+
-    '<label>Money (fictional credits)<input id="moneyValue" type="number" min="0" max="1000000000000" step="1" value="'+treasury(world,key)+'"></label>'+btn('setMoney','Set money')+btn('nationTransfer','Transfer credits')+btn('nationCivic','Civic development · '+civicStats(world,key).completed+'/15')+btn('nationName','Rename nation')+btn('nationColor','Map color · '+countryFill(key))+
-    '<small class="label">Diplomatic actions</small>'+
-    (!battle?btn('nationWar','Declare war',true):btn('nationPeace','Make peace',true)+btn('nationObserve','Observe war'))+
-    btn('nationRevolt',civil?'View civil war':'Revolts and flags')+btn('nationAlliance','Form / join alliance')+(group?btn('nationLeave','Leave alliance'):'')+
-    btn('nationForces',battle?'Place spawners':'Standing forces · '+counts[1]+' units')+
-    btn('nationBookmark',bookmarked?'★ Remove bookmark':'☆ Bookmark nation')+btn('nationRelations','Diplomatic relations')+btn('nationRegions','Settled regions · '+settledRegionRows(world,key).length)+btn('nationHistory','Diplomatic timeline · '+diplomacyHistory(world,key).length)+btn('nationCenter','Center country')+btn('nationBack','Close'));
+    '<div class="nationQuick">'+btn('nationCenter','Center country',true)+btn('nationBookmark',bookmarked?'★ Remove bookmark':'☆ Bookmark nation')+btn('nationCivic','Civic development · '+civicStats(world,key).completed+'/15')+btn('nationRelations','Diplomatic relations')+'</div>'+
+    nationInspectorGroup('economy','Economy',
+      '<label>Money (fictional credits)<input id="moneyValue" type="number" min="0" max="1000000000000" step="1" value="'+treasury(world,key)+'"></label>'+btn('setMoney','Set money')+btn('nationTransfer','Transfer credits'))+
+    nationInspectorGroup('identity','Name and map color',
+      btn('nationName','Rename nation')+btn('nationColor','Map color · '+countryFill(key)))+
+    nationInspectorGroup('diplomacy','Diplomatic actions',
+      (!battle?btn('nationWar','Declare war',true):btn('nationPeace','Make peace',true)+btn('nationObserve','Observe war'))+
+      btn('nationAlliance','Form / join alliance')+(group?btn('nationLeave','Leave alliance'):'')+btn('nationRevolt',civil?'View civil war':'Revolts and flags'))+
+    nationInspectorGroup('sandbox','Other sandbox tools',btn('nationForces',battle?'Place spawners':'Standing forces · '+counts[1]+' units'))+
+    nationInspectorGroup('records','History and regions',
+      btn('nationRegions','Settled regions · '+settledRegionRows(world,key).length)+btn('nationHistory','Diplomatic timeline · '+diplomacyHistory(world,key).length))+
+    btn('nationBack','Close'));
+  $('dialog').querySelectorAll('[data-nation-group]').forEach(el=>el.addEventListener('toggle',()=>{
+    if(el.open)nationOpenGroups.add(el.dataset.nationGroup);else nationOpenGroups.delete(el.dataset.nationGroup);
+  }));
   if(settings.civicView&&$('nationCivicPeek'))$('nationCivicPeek').textContent=civicPeekText(world,key);
   $('nationName').onclick=()=>nationNameMenu(key);
   $('nationColor').onclick=()=>nationColorMenu(key);

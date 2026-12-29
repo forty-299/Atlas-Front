@@ -294,3 +294,15 @@ body:not(.active) #signature{top:auto;bottom:calc(var(--bottom) + 18px);left:var
 #cityPinClose{pointer-events:auto;min-width:26px;min-height:26px;padding:0 5px;background:#384258;color:#fff3c0;font-size:17px}
 #toast{max-width:min(560px,calc(100% - 2*var(--pad)));white-space:normal;overflow-wrap:anywhere;line-height:1.35;pointer-events:none;top:calc(var(--header) + var(--top) + 80px);padding:8px 12px}
 @media(max-width:420px){#toast{font-size:12px;padding:6px 8px}#cityPinLabel{font-size:11px}}
+
+/* Keep common inspector navigation above compact, native disclosure groups. */
+#dialog .nationQuick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#dialog .nationQuick button{min-width:0;white-space:normal;line-height:1.25;padding:8px 9px;min-height:46px;text-align:center}
+#dialog .nationGroup{border:1px solid #597184;border-radius:8px;background:#14263a;min-width:0}
+#dialog .nationGroup summary{cursor:pointer;padding:11px 12px;font:700 14px/1.25 Inter,Arial;color:#dceaf5}
+#dialog .nationGroup summary:focus-visible{outline:2px solid #f6da99;outline-offset:2px;border-radius:7px}
+#dialog .nationGroup[open] summary{border-bottom:1px solid #597184;color:#f6da99}
+#dialog .nationGroupBody{display:grid;gap:7px;padding:9px}
+#dialog .nationGroupBody label{display:grid;gap:5px}
+#dialog .nationGroupBody button{white-space:normal;text-align:center}
+@media(max-width:360px){#dialog .nationQuick{grid-template-columns:1fr}}
