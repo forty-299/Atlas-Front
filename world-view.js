@@ -405,10 +405,10 @@ function paintSettledOwnershipEdges(g,nations,zones,lakeCount=0){
 
 // Keep a globe-scale country name away from the compact symbol at its
 // map anchor. Only the text moves; map geometry and symbols never move.
-function countryLabelPosition(x,y,width,font,offset,placed,screenW,top,bottom,selected){
+function countryLabelPosition(x,y,width,font,offset,placed,screenW,top,bottom,selected,obstacles=[]){
   const ys=offset?[y-offset,y+offset+8]:[y];
   for(const py of ys){
-    if(x+width/2<0||x-width/2>screenW||py-font/2<top||py+font/2>bottom)continue;
+    if(x-width/2<0||x+width/2>screenW||py-font/2-2<top||py+font/2+2>bottom||!labelClearance(obstacles,x,py,width,font))continue;
     if(!selected&&placed.some(l=>Math.abs(l.x-x)<(l.width+width)/2&&Math.abs(l.y-py)<font+6))continue;
     return {x,y:py,width};
   }
@@ -436,15 +436,39 @@ function countryLabelPosition(x,y,width,font,offset,placed,screenW,top,bottom,se
   for(let r=top;r<=bottom;r++)for(let c=left;c<=right;c++)if(ids[r*w+c]!==id)return false;
   return true;
  }
- function settledLabelPosition(mask,runs,id,x,y,width,font,placed,top,bottom,selected){
+ // Text has a two-pixel outline; obstacles are measured in CSS pixels.
+ function labelClearance(obstacles,x,y,width,font){
+  return !obstacles.some(r=>x+width/2>r.left&&x-width/2<r.right&&y+font/2+2>r.top&&y-font/2-2<r.bottom);
+ }
+ function mapLabelObstacles(){
+  const boxes=[];
+  for(const id of ['matchbar','time','nav','signature','scale','treasuryLegend','mapPrompt']){
+   const e=document.getElementById(id);if(!e||e.hidden)continue;
+   const r=e.getBoundingClientRect();if(r.width<=0||r.height<=0)continue;
+   // The studio mark rotates within a square; reserve its full sweep.
+   const pad=id==='signature'?Math.ceil(Math.hypot(r.width,r.height)/2-Math.min(r.width,r.height)/2)+4:4;
+   boxes.push({left:r.left-pad,right:r.right+pad,top:r.top-pad,bottom:r.bottom+pad});
+  }
+  return boxes;
+ }
+ function settledLabelPosition(mask,runs,id,x,y,width,font,placed,top,bottom,selected,obstacles=[]){
   const {sx,sy}=mask,half=width/2;
   const candidates=[];
   for(const [a,b,row] of runs||[]){
    const py=(row+.5)/sy,left=(a+1)/sx+half,right=b/sx-half;
-   if(left>right||py-font/2<top||py+font/2>bottom)continue;
+   if(left>right||py-font/2-2<top||py+font/2+2>bottom)continue;
    const mid=(left+right)/2,near=Math.max(left,Math.min(right,x));
    // Prefer original anchor when still owned, otherwise nearby intact land.
-   for(const px of near===mid?[mid]:[near,mid]){
+   const choices=near===mid?[mid]:[near,mid];
+   // A blocked anchor can move horizontally along an owned land run.
+   // Add only obstacle-edge alternatives when the preferred point is covered.
+   if(!labelClearance(obstacles,near,py,width,font)){
+    for(const r of obstacles)if(py+font/2+2>r.top&&py-font/2-2<r.bottom){
+     for(const p of [r.left-half,r.right+half])if(p>=left&&p<=right&&!choices.includes(p))choices.push(p);
+    }
+   }
+   for(const px of choices){
+    if(!labelClearance(obstacles,px,py,width,font))continue;
     if(!selected&&placed.some(l=>Math.abs(l.x-px)<(l.width+width)/2&&Math.abs(l.y-py)<font+6))continue;
     candidates.push({x:px,y:py,width,score:(px-x)**2+(py-y)**2});
    }
@@ -553,6 +577,7 @@ function drawMap(){
   labels=[];
   labelPaint.clearRect(0,0,W,H);
   const labelTop=document.getElementById('head').getBoundingClientRect().bottom+5,labelBottom=mapBottom()-5;
+  const obstacles=mapLabelObstacles();
   const labeledAlliances=drawAllianceBadges(g,k);
   const labelGroups=new Map(),settledRuns=ownerLabelMask?ownerLabelRuns(ownerLabelMask,labelTop,labelBottom):null;
   for(const key of centers){
@@ -579,8 +604,8 @@ function drawMap(){
     const width=labelPaint.measureText(str).width+10;
     const offset=k<9?24:selected&&span<35?19:0;
     const label=ownerLabelMask
-      ?settledLabelPosition(ownerLabelMask,runs,ownerId,x,y-offset,width,font,labels,labelTop,labelBottom,selected)
-      :countryLabelPosition(x,y,width,font,offset,labels,W,labelTop,labelBottom,selected);
+      ?settledLabelPosition(ownerLabelMask,runs,ownerId,x,y-offset,width,font,labels,labelTop,labelBottom,selected,obstacles)
+      :countryLabelPosition(x,y,width,font,offset,labels,W,labelTop,labelBottom,selected,obstacles);
     if(!label)continue;
     if(!ownerLabelMask&&selected&&span<35)dot(g,x,y,8,tint[picks.indexOf(owner)],'#fff',2);
     nameAt(labelPaint,str,label.x,label.y,face,selected?'#fff':'#f4f6f2ee','#14243ad9',2.6);
