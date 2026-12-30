@@ -662,12 +662,23 @@ function civicCompletionDialog(events){
  $('completionPause').onclick=close;
  $('completionResume').onclick=()=>{close();if(!playing)toggle()};
 }
+// Export the complete filtered civilian queue in its displayed sort order.
+function civicConstructionCsv(rows,time){
+ const cell=value=>{
+  let s=String(value);
+  if(/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/u.test(s))s="'"+s;
+  return '"'+s.replace(/"/g,'""')+'"';
+ };
+ const header='world_time,country_code,country,service,level,percent_complete,world_seconds_remaining,funded_credits,unspent_credits\r\n';
+ return header+rows.map(r=>[time,r.key,r.name,r.label,r.level,r.progress,Math.ceil(r.remaining),r.funded,r.unspent].map(cell).join(',')).join('\r\n')+(rows.length?'\r\n':'');
+}
 function civicConstructionMenu(){
- pop('Construction queue','<p>Track funded civilian projects across the world. World time pauses in this panel.</p><input id="constructionQuery" type="search" placeholder="Find a country" aria-label="Find a country"><div class="ledgerFilters"><label>Service<select id="constructionService"><option value="all">All services</option>'+Object.entries(CIVIC_TYPES).map(([type,def])=>'<option value="'+type+'">'+escapeLabel(def.label)+'</option>').join('')+'</select></label><label>Sort<select id="constructionSort"><option value="soon">Finishes soonest</option><option value="funded">Most funded</option><option value="unspent">Most unspent</option><option value="name">Country A–Z</option></select></label></div><p id="constructionSummary" role="status"></p><small id="constructionPage" role="status"></small><div class="civicPager"><button type="button" id="constructionPrev">Previous page</button><button type="button" id="constructionNext">Next page</button></div><div id="constructionRows" class="civicCards"></div>'+btn('constructionWatch',watchCivicCompletion?'Cancel completion watch':'Pause at next completion')+btn('constructionReturn','Return to running world',true)+btn('constructionBack','World development'));
+ pop('Construction queue','<p>Track funded civilian projects across the world. World time pauses in this panel.</p><input id="constructionQuery" type="search" placeholder="Find a country" aria-label="Find a country"><div class="ledgerFilters"><label>Service<select id="constructionService"><option value="all">All services</option>'+Object.entries(CIVIC_TYPES).map(([type,def])=>'<option value="'+type+'">'+escapeLabel(def.label)+'</option>').join('')+'</select></label><label>Sort<select id="constructionSort"><option value="soon">Finishes soonest</option><option value="funded">Most funded</option><option value="unspent">Most unspent</option><option value="name">Country A–Z</option></select></label></div><p id="constructionSummary" role="status"></p><small id="constructionPage" role="status"></small><div class="civicPager"><button type="button" id="constructionPrev">Previous page</button><button type="button" id="constructionNext">Next page</button></div><div id="constructionRows" class="civicCards"></div>'+btn('constructionExport','Export matching projects (.csv)')+'<p id="constructionExportStatus" role="status"></p>'+btn('constructionWatch',watchCivicCompletion?'Cancel completion watch':'Pause at next completion')+btn('constructionReturn','Return to running world',true)+btn('constructionBack','World development'));
  let rows=[],page=0;
  function refresh(){
   rows=civicConstructionQueue(world,$('constructionQuery').value,$('constructionService').value,$('constructionSort').value);
   $('constructionSummary').textContent=rows.length+' matching projects · '+rows.reduce((n,r)=>n+r.funded,0).toLocaleString()+' credits funded · '+rows.reduce((n,r)=>n+r.unspent,0).toLocaleString()+' unspent (potential refund)';
+  $('constructionExport').disabled=!rows.length;$('constructionExportStatus').textContent='';
   page=0;renderPage();
  }
  function renderPage(){
@@ -691,6 +702,12 @@ function civicConstructionMenu(){
  $('constructionPrev').onclick=()=>{if(page>0){page--;renderPage()}};
  $('constructionNext').onclick=()=>{if(page+1<Math.ceil(rows.length/CIVIC_PAGE_SIZE)){page++;renderPage()}};
  $('constructionRows').onclick=e=>{const b=e.target.closest('[data-construction-key]');if(b)civicMenu(b.dataset.constructionKey)};
+ $('constructionExport').onclick=()=>{
+  if(!rows.length)return;
+  const url=URL.createObjectURL(new Blob([civicConstructionCsv(rows,world.time)],{type:'text/csv;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='Atlas-Front-Construction-Queue.csv';document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);$('constructionExportStatus').textContent=rows.length+' matching '+(rows.length===1?'project':'projects')+' exported.';
+ };
  $('constructionWatch').disabled=!watchCivicCompletion&&!civicConstructionQueue(world,'','all','soon').length;
  $('constructionWatch').onclick=()=>{watchCivicCompletion=!watchCivicCompletion;civicConstructionMenu();};
  $('constructionReturn').onclick=()=>{close();if(!playing)toggle()};
