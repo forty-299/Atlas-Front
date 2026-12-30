@@ -944,37 +944,50 @@ function modes(){
     $(id).onclick=()=>{save();location.href=url};
   }
 }
-function journalMenu(message='',query='',order='newest'){
+// Page only the rendered observer notes; keep full search and exports intact.
+const JOURNAL_PAGE_SIZE=6;
+function journalPage(matches,page=0){
+ const pages=Math.max(1,Math.ceil(matches.length/JOURNAL_PAGE_SIZE));
+ const current=Math.max(0,Math.min(pages-1,Number.isInteger(page)?page:0)),start=current*JOURNAL_PAGE_SIZE;
+ const rows=matches.slice(start,start+JOURNAL_PAGE_SIZE);
+ return {rows,current,pages,first:rows.length?start+1:0,last:start+rows.length,total:matches.length};
+}
+function journalMenu(message='',query='',order='newest',initialPage=0){
  const notes=observerNotes(world);
- pop('Observer journal','<p>Record what happens in your world. Notes are local to this timeline and included in checkpoints.</p><label for="journalText">New note · '+notes.length+'/'+MAX_OBSERVER_NOTES+'<textarea id="journalText" maxlength="400" rows="3" placeholder="What happened in this world?"></textarea></label><small id="journalLength">0 / 400 characters</small>'+btn('journalAdd','Add note',true)+'<p id="journalStatus" role="status"></p><div class="ledgerFilters"><label>Search notes<input id="journalQuery" type="search" placeholder="Find notes" autocomplete="off"></label><label>Sort notes<select id="journalOrder"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label></div><small id="journalCount" role="status"></small><div id="journalList"></div>'+btn('journalExportMatching','Export matching notes (.csv)')+btn('journalExport','Export all notes (.txt)')+btn('journalBack','Back to menu'));
+ pop('Observer journal','<p>Record what happens in your world. Notes are local to this timeline and included in checkpoints.</p><label for="journalText">New note · '+notes.length+'/'+MAX_OBSERVER_NOTES+'<textarea id="journalText" maxlength="400" rows="3" placeholder="What happened in this world?"></textarea></label><small id="journalLength">0 / 400 characters</small>'+btn('journalAdd','Add note',true)+'<p id="journalStatus" role="status"></p><div class="ledgerFilters"><label>Search notes<input id="journalQuery" type="search" placeholder="Find notes" autocomplete="off"></label><label>Sort notes<select id="journalOrder"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label></div><small id="journalCount" role="status"></small><div class="civicPager"><button type="button" id="journalPrev">Previous page</button><button type="button" id="journalNext">Next page</button></div><div id="journalList" aria-label="Matching observer notes"></div>'+btn('journalExportMatching','Export matching notes (.csv)')+btn('journalExport','Export all notes (.txt)')+btn('journalBack','Back to menu'));
  $('journalStatus').textContent=message;
  const input=$('journalText'),add=$('journalAdd');
  function validate(){ $('journalLength').textContent=input.value.length+' / 400 characters'; add.disabled=!input.value.trim()||notes.length>=MAX_OBSERVER_NOTES; }
  input.oninput=validate;validate();
  if(notes.length>=MAX_OBSERVER_NOTES){input.disabled=true;$('journalStatus').textContent='Journal is full. Remove a note before adding another.';}
- add.onclick=()=>{const problem=appendObserverNote(world,input.value);if(problem){$('journalStatus').textContent=problem;return;}save();journalMenu('Note saved.');};
+ add.onclick=()=>{const problem=appendObserverNote(world,input.value);if(problem){$('journalStatus').textContent=problem;return;}save();journalMenu('Note saved.',search.value,sort.value,page);};
  const list=$('journalList'),search=$('journalQuery'),sort=$('journalOrder');
  search.value=query;sort.value=order;
+ let page=initialPage;
  function render(){
-  const found=journalMatches(notes,search.value,sort.value);
-  $('journalCount').textContent=found.length+' of '+notes.length+' notes';
+  const found=journalMatches(notes,search.value,sort.value),p=journalPage(found,page);page=p.current;
+  $('journalCount').textContent=p.total?p.first+'–'+p.last+' of '+p.total+' matching notes · page '+(page+1)+' / '+p.pages+' · '+notes.length+' total': '0 of '+notes.length+' notes';
+  $('journalPrev').disabled=page===0;$('journalNext').disabled=page+1>=p.pages;
   $('journalExportMatching').disabled=!found.length;
   list.replaceChildren();
   if(!found.length){const p=document.createElement('p');p.textContent=notes.length?'No matching notes.':'No notes yet.';list.append(p);}
-  for(const n of found){
+  for(const n of p.rows){
    const card=document.createElement('section');card.className='journalCard';
    const stamp=document.createElement('small');stamp.textContent='World time '+fmt(n.time);
    const body=document.createElement('p');body.textContent=n.text;
-   const edit=document.createElement('button');edit.textContent='Edit note';edit.style.marginRight='6px';edit.onclick=()=>editJournalNote(n,search.value,sort.value);
+   const edit=document.createElement('button');edit.textContent='Edit note';edit.style.marginRight='6px';edit.onclick=()=>editJournalNote(n,search.value,sort.value,page);
    const remove=document.createElement('button');remove.textContent='Remove note';remove.onclick=()=>{
-    const q=search.value,o=sort.value;
+    const q=search.value,o=sort.value,previousPage=page;
     pop('Remove this note?','<p>This deletes only the selected journal note.</p>'+btn('journalCancel','Keep note',true)+btn('journalConfirm','Remove note'));
-    $('journalCancel').onclick=()=>journalMenu('',q,o);$('journalConfirm').onclick=()=>{removeObserverNote(world,n.index);save();journalMenu('Note removed.',q,o);};
+    $('journalCancel').onclick=()=>journalMenu('',q,o,previousPage);$('journalConfirm').onclick=()=>{removeObserverNote(world,n.index);save();journalMenu('Note removed.',q,o,previousPage);};
    };
    card.append(stamp,body,edit,remove);list.append(card);
   }
  }
- search.oninput=render;sort.onchange=render;render();
+ search.oninput=()=>{page=0;render();};sort.onchange=()=>{page=0;render();};
+ $('journalPrev').onclick=()=>{if(page>0){page--;render();}};
+ $('journalNext').onclick=()=>{if(page+1<journalPage(journalMatches(notes,search.value,sort.value),page).pages){page++;render();}};
+ render();
  $('journalExportMatching').onclick=()=>{
   const found=journalMatches(notes,search.value,sort.value);
   if(!found.length)return;
@@ -990,7 +1003,7 @@ function journalMenu(message='',query='',order='newest'){
  };
  $('journalBack').onclick=menu;
 }
-function editJournalNote(note,query,order){
+function editJournalNote(note,query,order,page=0){
  pop('Edit observer note','<p>Original world time: <strong id="journalEditTime"></strong>. Editing does not change the world or this timestamp.</p><label for="journalEditText">Note<textarea id="journalEditText" maxlength="400" rows="4"></textarea></label><small id="journalEditLength"></small><p id="journalEditStatus" role="status"></p>'+btn('journalEditSave','Save edit',true)+btn('journalEditCancel','Cancel'));
  const input=$('journalEditText'),apply=$('journalEditSave');
  $('journalEditTime').textContent=fmt(note.time);input.value=note.text;
@@ -999,11 +1012,11 @@ function editJournalNote(note,query,order){
   apply.disabled=!input.value.trim()||input.value.length>MAX_OBSERVER_NOTE_LENGTH||input.value.trim()===note.text.trim();
  }
  input.oninput=validate;validate();
- $('journalEditCancel').onclick=()=>journalMenu('',query,order);
+ $('journalEditCancel').onclick=()=>journalMenu('',query,order,page);
  apply.onclick=()=>{
   const problem=editObserverNote(world,note.index,input.value,note);
   if(problem){$('journalEditStatus').textContent=problem;return;}
-  save();journalMenu('Note edited; original world time kept.',query,order);
+  save();journalMenu('Note edited; original world time kept.',query,order,page);
  };
 }
 function revoltMenu(selected=null){
