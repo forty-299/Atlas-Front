@@ -54,11 +54,12 @@ function initCartography(){
   mapPlaces=decorativeCities.filter(([code,name,x,y])=>atlas[code]&&!atlas[code].cities.some(([n,a,b])=>n.toLowerCase()===name.toLowerCase()||Math.hypot(a-x,b-y)<.035));
 }
 function lakesInView(x0,y0,x1,y1,k){
-  visibleLakes=new Path2D();
+  visibleLakes=new Path2D();let count=0;
   for(const l of lakeShapes){
     if(l.a>x1||l.c<x0||l.b>y1||l.d<y0||l.area*k*k<1.6)continue;
-    visibleLakes.addPath(l.path);
+    visibleLakes.addPath(l.path);count++;
   }
+  return count;
 }
 function paintLakes(g,k){
   g.fillStyle='#173d57';g.fill(visibleLakes,'evenodd');
@@ -366,7 +367,7 @@ function ownerMaskColor(key){
  const i=displayOwnerIndices.get(key)||254;
  return 'rgb('+i+','+(i*73&255)+','+(i*151&255)+')';
 }
-function paintSettledOwnershipEdges(g,nations,zones){
+function paintSettledOwnershipEdges(g,nations,zones,lakeCount=0){
  // Recompute only when the static map is dirty and a claim is visible.
  // Resolution is bounded independently of simulation/graphics settings.
  const scale=Math.min(1.4,px,Math.sqrt(950000/Math.max(1,W*H)));
@@ -386,8 +387,20 @@ function paintSettledOwnershipEdges(g,nations,zones){
  paintOwnerEdges(ids,w,h,edge.data,picks.map(k=>displayOwnerIndices.get(k)));
  edgeContext.putImageData(edge,0,0);
  g.save();g.setTransform(px,0,0,px,0,0);g.imageSmoothingEnabled=true;g.drawImage(edgeCanvas,0,0,W,H);g.restore();
- // The exact same settled-owner raster can place labels without another map readback.
- return {ids,w,h,sx:w/W,sy:h/H};
+ // Borders retain the original ownership raster. For label placement only,
+ // remove the visible lake artwork from the sample mask. The water overlay
+ // is painted later on the actual map and must never contain country text.
+ // Skip this second readback entirely when no lake is visible.
+ let labelIds=ids;
+ if(lakeCount>0){
+  m.save();
+  m.setTransform(w/W,0,0,h/H,0,0);placeWorld(m);
+  m.globalCompositeOperation='destination-out';m.fillStyle='#fff';
+  m.fill(visibleLakes,'evenodd');m.strokeStyle='#fff';m.lineWidth=.75/view.k;m.stroke(visibleLakes);
+  m.restore();
+  labelIds=decodedOwnerIds(m.getImageData(0,0,w,h).data);
+ }
+ return {ids:labelIds,w,h,sx:w/W,sy:h/H};
 }
 
 // Keep a globe-scale country name away from the compact symbol at its
@@ -524,9 +537,10 @@ function drawMap(){
   for(const zone of settlementGroups.values()){
     g.save();g.clip(zone.parent);g.fillStyle=displayFill(zone.root);g.fill(zone.shape);g.restore();paintedSettlements.push(zone);
   }
+  const lakeCount=lakesInView(x0,y0,x1,y1,k);
   let ownerLabelMask=null;
-  if(paintedSettlements.length){ensureProvinceSeams();ownerLabelMask=paintSettledOwnershipEdges(g,nations,paintedSettlements);}
-  lakesInView(x0,y0,x1,y1,k);paintLakes(g,k);
+  if(paintedSettlements.length){ensureProvinceSeams();ownerLabelMask=paintSettledOwnershipEdges(g,nations,paintedSettlements,lakeCount);}
+  paintLakes(g,k);
   refreshSharedBorders(x0,y0,x1,y1);paintSharedBorders(g,k,paintedSettlements.length>0);
   for(let [key,path] of paintedSettlements.length?[]:selection){
     const side=picks.indexOf(key);
@@ -568,7 +582,7 @@ function drawMap(){
       ?settledLabelPosition(ownerLabelMask,runs,ownerId,x,y-offset,width,font,labels,labelTop,labelBottom,selected)
       :countryLabelPosition(x,y,width,font,offset,labels,W,labelTop,labelBottom,selected);
     if(!label)continue;
-    if(selected&&span<35)dot(g,x,y,8,tint[picks.indexOf(owner)],'#fff',2);
+    if(!ownerLabelMask&&selected&&span<35)dot(g,x,y,8,tint[picks.indexOf(owner)],'#fff',2);
     nameAt(labelPaint,str,label.x,label.y,face,selected?'#fff':'#f4f6f2ee','#14243ad9',2.6);
     labels.push(label);
   }
