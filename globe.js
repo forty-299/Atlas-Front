@@ -291,6 +291,21 @@ function provinceClaimAt(world,country,x,y){
 // Neutral deterministic ordering, no military targets or geographic scoring.
 // Every newly transferred region shares a mapped edge with existing winner
 // territory or a region already transferred in this settlement.
+// Pure board topology: do not split one existing connected ownership
+// component into multiple disconnected pieces during a region transfer.
+// Existing islands and enclaves remain valid; no political or military data.
+function keepsRegionComponent(rows,control,id,owner){
+ const links=rows[id][3].filter(n=>control.get(n)===owner);
+ if(links.length<2)return true;
+ const remaining=new Set(links.slice(1)),visited=new Set([id,links[0]]),queue=[links[0]];
+ for(let p=0;p<queue.length&&remaining.size;p++){
+  for(const n of rows[queue[p]][3]){
+   if(visited.has(n)||control.get(n)!==owner)continue;
+   visited.add(n);remaining.delete(n);queue.push(n);
+  }
+ }
+ return remaining.size===0;
+}
 function connectedProvinceSettlement(world,winner,loser,fraction){
  winner=sovereign(world,winner);loser=sovereign(world,loser);
  const rows=provinceRows(),ids=Object.keys(rows).sort();
@@ -308,8 +323,11 @@ function connectedProvinceSettlement(world,winner,loser,fraction){
  owned.forEach(addNeighbors);
  const awarded=[];
  while(frontier.size&&awarded.length<budget){
-  const id=[...frontier].sort()[0];frontier.delete(id);
-  if(control.get(id)!==loser)continue;
+  // Only consider the neutral sorted candidate list; a rejected connector
+  // may become removable later, so reconsider it after a successful transfer.
+  const id=[...frontier].sort().find(k=>control.get(k)===loser&&keepsRegionComponent(rows,control,k,loser));
+  if(!id)break;
+  frontier.delete(id);
   control.set(id,winner);awarded.push(id);addNeighbors(id);
  }
  world.provinceClaims??={};

@@ -1,8 +1,8 @@
 # Atlas Front · World Command
 
-**Forty Studios — v67: Settled Map Labels**
+**Forty Studios — v68: Connected Region Settlements**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v67 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v67.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v68 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v68.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
 
@@ -13,6 +13,10 @@ Open Settings in World Command or Skirmish, or Game menu in Campaign.
 Leave the graphics profile and Render scale on Auto to start from the local calibration result. During play, two slow seconds lower the render scale one step. Six healthy seconds restore a step up to the calibrated limit. The lowest automatic scale is 60% before the pixel cap.
 
 Low lag caps the scale at 72% and 1.1 million pixels. Balanced caps it at 86% and 2.1 million pixels. Full uses the graphics profile’s resolution. These choices are saved locally. A manual graphics profile disables automatic scaling. Fixed scale choices still apply. Simulation rules and the number of simulated objects stay the same.
+
+## New in v68
+
+- Partial map settlements no longer split an existing connected region group into disconnected pieces. The same abstract result-point budget and deterministic adjacent-region ordering apply, but the game skips a region whose removal would divide the other owner’s existing land group. If no valid region remains, the settlement stops early. Previously existing islands, saved claims, treasuries and local match rules are unchanged.
 
 ## New in v67
 
