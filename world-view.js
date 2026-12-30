@@ -386,6 +386,8 @@ function paintSettledOwnershipEdges(g,nations,zones){
  paintOwnerEdges(ids,w,h,edge.data,picks.map(k=>displayOwnerIndices.get(k)));
  edgeContext.putImageData(edge,0,0);
  g.save();g.setTransform(px,0,0,px,0,0);g.imageSmoothingEnabled=true;g.drawImage(edgeCanvas,0,0,W,H);g.restore();
+ // The exact same settled-owner raster can place labels without another map readback.
+ return {ids,w,h,sx:w/W,sy:h/H};
 }
 
 // Keep a globe-scale country name away from the compact symbol at its
@@ -399,6 +401,45 @@ function countryLabelPosition(x,y,width,font,offset,placed,screenW,top,bottom,se
   }
   return null;
 }
+// Find contiguous visible horizontal runs in the settled-owner raster.
+ // Only build this index when there are visible transferred regions.
+ function ownerLabelRuns(mask,top,bottom){
+  const {ids,w,h,sy}=mask,byOwner=new Map(),stride=Math.max(1,Math.floor(6*sy));
+  for(let y=Math.max(0,Math.ceil(top*sy));y<Math.min(h,Math.floor(bottom*sy));y+=stride){
+   for(let x=0;x<w;){
+    const id=ids[y*w+x],start=x++;
+    while(x<w&&ids[y*w+x]===id)x++;
+    if(!id||id===256||x-start<4)continue;
+    if(!byOwner.has(id))byOwner.set(id,[]);
+    byOwner.get(id).push([start,x-1,y]);
+   }
+  }
+  return byOwner;
+ }
+ function ownedLabelRectangle(mask,id,x,y,width,font){
+  const {ids,w,h,sx,sy}=mask;
+  const left=Math.floor((x-width/2)*sx),right=Math.ceil((x+width/2)*sx),top=Math.floor((y-font/2-2)*sy),bottom=Math.ceil((y+font/2+2)*sy);
+  if(left<0||right>=w||top<0||bottom>=h)return false;
+  for(let r=top;r<=bottom;r++)for(let c=left;c<=right;c++)if(ids[r*w+c]!==id)return false;
+  return true;
+ }
+ function settledLabelPosition(mask,runs,id,x,y,width,font,placed,top,bottom,selected){
+  const {sx,sy}=mask,half=width/2;
+  const candidates=[];
+  for(const [a,b,row] of runs||[]){
+   const py=(row+.5)/sy,left=(a+1)/sx+half,right=b/sx-half;
+   if(left>right||py-font/2<top||py+font/2>bottom)continue;
+   const mid=(left+right)/2,near=Math.max(left,Math.min(right,x));
+   // Prefer original anchor when still owned, otherwise nearby intact land.
+   for(const px of near===mid?[mid]:[near,mid]){
+    if(!selected&&placed.some(l=>Math.abs(l.x-px)<(l.width+width)/2&&Math.abs(l.y-py)<font+6))continue;
+    candidates.push({x:px,y:py,width,score:(px-x)**2+(py-y)**2});
+   }
+  }
+  candidates.sort((a,b)=>a.score-b.score||a.y-b.y||a.x-b.x);
+  for(const q of candidates)if(ownedLabelRectangle(mask,id,q.x,q.y,width,font))return {x:q.x,y:q.y,width};
+  return null;
+ }
 function drawMap(){
   provinceFrame++;
   dirty=false;const g=base,k=view.k;
@@ -483,7 +524,8 @@ function drawMap(){
   for(const zone of settlementGroups.values()){
     g.save();g.clip(zone.parent);g.fillStyle=displayFill(zone.root);g.fill(zone.shape);g.restore();paintedSettlements.push(zone);
   }
-  if(paintedSettlements.length){ensureProvinceSeams();paintSettledOwnershipEdges(g,nations,paintedSettlements);}
+  let ownerLabelMask=null;
+  if(paintedSettlements.length){ensureProvinceSeams();ownerLabelMask=paintSettledOwnershipEdges(g,nations,paintedSettlements);}
   lakesInView(x0,y0,x1,y1,k);paintLakes(g,k);
   refreshSharedBorders(x0,y0,x1,y1);paintSharedBorders(g,k,paintedSettlements.length>0);
   for(let [key,path] of paintedSettlements.length?[]:selection){
@@ -498,7 +540,7 @@ function drawMap(){
   labelPaint.clearRect(0,0,W,H);
   const labelTop=document.getElementById('head').getBoundingClientRect().bottom+5,labelBottom=mapBottom()-5;
   const labeledAlliances=drawAllianceBadges(g,k);
-  const labelGroups=new Map();
+  const labelGroups=new Map(),settledRuns=ownerLabelMask?ownerLabelRuns(ownerLabelMask,labelTop,labelBottom):null;
   for(const key of centers){
     const root=sovereign(world,key)||key;
     // The largest source polygon supplies a readable anchor on land.
@@ -507,12 +549,13 @@ function drawMap(){
   }
   const ordered=[...new Set([...picks.filter(Boolean),...labelGroups.keys()])];
   for(let owner of ordered){
-    const item=labelGroups.get(owner);if(!item||!nations.has(owner))continue;
-    const key=item.anchor,a=paths[key],span=item.span*k;
+    const item=labelGroups.get(owner),ownerId=displayOwnerIndices.get(owner),runs=settledRuns?.get(ownerId);
+    if(!item||(!nations.has(owner)&&!runs?.length))continue;
+    const key=item.anchor,a=paths[key],span=runs?.length?runs.reduce((max,[l,r])=>Math.max(max,(r-l+1)/ownerLabelMask.sx),0):item.span*k;
     const selected=picks.includes(owner);
     if(!selected&&labeledAlliances.has(allianceOf(world,owner)))continue;
     const [x,y]=toPixel(...a.center);
-    if(!fits(x,y,10)||warAt(world,owner)&&k>8)continue;
+    if((!runs?.length&&!fits(x,y,10))||warAt(world,owner)&&k>8)continue;
     const name=(nationNameOverride(world,owner)||smallNames[owner]||atlas[owner].name).toUpperCase();
     let font=clamp(Math.sqrt(span)*1.16,11,19);
     if(k>80&&span>W*1.6)continue;
@@ -521,7 +564,9 @@ function drawMap(){
     const face='700 '+Math.round(font)+'px Barlow, Arial';labelPaint.font=face;
     const width=labelPaint.measureText(str).width+10;
     const offset=k<9?24:selected&&span<35?19:0;
-    const label=countryLabelPosition(x,y,width,font,offset,labels,W,labelTop,labelBottom,selected);
+    const label=ownerLabelMask
+      ?settledLabelPosition(ownerLabelMask,runs,ownerId,x,y-offset,width,font,labels,labelTop,labelBottom,selected)
+      :countryLabelPosition(x,y,width,font,offset,labels,W,labelTop,labelBottom,selected);
     if(!label)continue;
     if(selected&&span<35)dot(g,x,y,8,tint[picks.indexOf(owner)],'#fff',2);
     nameAt(labelPaint,str,label.x,label.y,face,selected?'#fff':'#f4f6f2ee','#14243ad9',2.6);
