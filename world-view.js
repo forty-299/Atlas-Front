@@ -477,6 +477,23 @@ function countryLabelPosition(x,y,width,font,offset,placed,screenW,top,bottom,se
   for(const q of candidates)if(ownedLabelRectangle(mask,id,q.x,q.y,width,font))return {x:q.x,y:q.y,width};
   return null;
  }
+// Keep water labels at their geographic anchors, only when the entire
+// rendered text fits the visible map and clears its fixed overlays.
+function drawOceanLabels(g,k,top,bottom,obstacles=[]){
+ if(!settings.labels||k<2)return;
+ const font=clamp(k*2.8,11,15),maxWidth=Math.min(k*(k<8?27:11),190);
+ g.save();g.textAlign='center';g.textBaseline='middle';g.fillStyle='#9ccce587';g.font='italic '+font+'px Georgia';
+ for(const [i,[name,x,y]] of oceans.entries()){
+  if(k<8&&i>4)break;
+  const [a,b]=toPixel(x,project(y));
+  if(!fits(a,b,180))continue;
+  const str=name.split('').join(' '),width=Math.min(g.measureText(str).width,maxWidth)+4,height=font+2;
+  if(a-width/2<0||a+width/2>W||b-height/2-2<top||b+height/2+2>bottom||!labelClearance(obstacles,a,b,width,height))continue;
+  if(labels.some(l=>Math.abs(l.x-a)<(l.width+width)/2&&Math.abs(l.y-b)<18))continue;
+  g.fillText(str,a,b,maxWidth);
+ }
+ g.restore();
+}
 function drawMap(){
   provinceFrame++;
   dirty=false;const g=base,k=view.k;
@@ -611,13 +628,7 @@ function drawMap(){
     nameAt(labelPaint,str,label.x,label.y,face,selected?'#fff':'#f4f6f2ee','#14243ad9',2.6);
     labels.push(label);
   }
-  if(settings.labels)for(let [name,x,y] of oceans){
-    const [a,b]=toPixel(x,project(y));if(!fits(a,b,180)||k<2||k<8&&oceans.findIndex(o=>o[0]===name)>4)continue;
-    let str=name.split('').join(' ');
-    if(labels.some(l=>Math.abs(l.x-a)<(l.width+str.length*5)/2&&Math.abs(l.y-b)<18))continue;
-    g.textAlign='center';g.fillStyle='#9ccce587';g.font='italic '+clamp(k*2.8,11,15)+'px Georgia';
-    g.fillText(str,a,b,Math.min(k*(k<8?27:11),190));
-  }
+  drawOceanLabels(g,k,labelTop,labelBottom,obstacles);
   drawMapCities(g,k,labelPaint,cityPinObstacles());
   for(const c of Object.values(world.revolts?.civil||{})){
     if(!paths[c.key])continue;const [x,y]=toPixel(...paths[c.key].center);if(!fits(x,y,30))continue;

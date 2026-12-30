@@ -1,8 +1,8 @@
 # Atlas Front · World Command
 
-**Forty Studios — v71: Clear Alliance Labels**
+**Forty Studios — v72: Clear Ocean Labels**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v71 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v71.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v72 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v72.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
 
@@ -13,6 +13,10 @@ Open Settings in World Command or Skirmish, or Game menu in Campaign.
 Leave the graphics profile and Render scale on Auto to start from the local calibration result. During play, two slow seconds lower the render scale one step. Six healthy seconds restore a step up to the calibrated limit. The lowest automatic scale is 60% before the pixel cap.
 
 Low lag caps the scale at 72% and 1.1 million pixels. Balanced caps it at 86% and 2.1 million pixels. Full uses the graphics profile’s resolution. These choices are saved locally. A manual graphics profile disables automatic scaling. Fixed scale choices still apply. Simulation rules and the number of simulated objects stay the same.
+
+## New in v72
+
+- Ocean and sea names no longer draw under fixed navigation, controls or the studio mark, or partially outside the map. Their geographic anchors and zoom rules remain unchanged; ordinary country and alliance labels retain priority. This is a map display repair only.
 
 ## New in v71
 
