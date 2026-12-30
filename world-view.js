@@ -290,7 +290,7 @@ function drawUnitMark(x,y,type,size,fill,edge,isBase,angle=0,motion=null){
 }
 // Draw at most one badge per alliance at a visible member anchor; smaller
 // alternatives can be used if the largest is off-screen or overlaps labels.
-function drawAllianceBadges(g,k){
+function drawAllianceBadges(g,k,obstacles=[]){
  const drawn=new Set();if(!settings.allianceView||!settings.allianceLabels)return drawn;
  const top=document.getElementById('head').getBoundingClientRect().bottom+12,bottom=mapBottom()-14;
  const candidates=[];
@@ -305,7 +305,7 @@ function drawAllianceBadges(g,k){
   const width=g.measureText(label).width+20;
   for(const point of points){
    const x=point.x,y=point.y-23;
-   if(x-width/2<8||x+width/2>W-8||y-12<top||y+12>bottom)continue;
+   if(x-width/2<8||x+width/2>W-8||y-12<top||y+12>bottom||!labelClearance(obstacles,x,y,width,24))continue;
    if(labels.some(l=>Math.abs(l.x-x)<(l.width+width)/2+6&&Math.abs(l.y-y)<26))continue;
    g.save();g.fillStyle='#11293be8';g.strokeStyle=allianceColor(group);g.lineWidth=1.3;
    g.beginPath();g.roundRect(x-width/2,y-12,width,24,6);g.fill();g.stroke();
@@ -578,7 +578,7 @@ function drawMap(){
   labelPaint.clearRect(0,0,W,H);
   const labelTop=document.getElementById('head').getBoundingClientRect().bottom+5,labelBottom=mapBottom()-5;
   const obstacles=mapLabelObstacles();
-  const labeledAlliances=drawAllianceBadges(g,k);
+  const labeledAlliances=drawAllianceBadges(g,k,obstacles);
   const labelGroups=new Map(),settledRuns=ownerLabelMask?ownerLabelRuns(ownerLabelMask,labelTop,labelBottom):null;
   for(const key of centers){
     const root=sovereign(world,key)||key;
