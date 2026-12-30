@@ -540,8 +540,8 @@ function transferMenu(key){
  };
  recipients();
 }
-function civicMenu(key){
- key=owner(key);if(!key){civicDashboardMenu();return;}
+function civicMenu(key,fromQueue=false){
+ key=owner(key);if(!key){(fromQueue?civicConstructionMenu:civicDashboardMenu)();return;}
  const s=civicStats(world,key);
  const cards=Object.entries(CIVIC_TYPES).map(([type,d])=>{
   const p=s.projects[type],level=s.levels[type],next=level+1,quote=civicPreview(world,key,type);
@@ -549,18 +549,19 @@ function civicMenu(key){
    (p?'<progress max="100" value="'+Math.round(civicProgress(world,p)*100)+'"></progress><small>'+Math.round(civicProgress(world,p)*100)+'% built · '+Math.max(0,Math.ceil(p.finish-world.time))+' world seconds remaining</small><button data-civic-cancel="'+type+'">Cancel · Refund '+civicRefund(world,p)+' credits</button>':
     level===MAX_CIVIC_LEVEL?'<small>Fully developed</small>': '<p>Level '+next+' · '+(d.cost*next).toLocaleString()+' credits · '+(d.duration*next)+' world seconds</p><button data-civic-start="'+type+'" '+(quote.error?'disabled':'')+' class="primary">Fund project</button>'+(quote.error?'<small>'+escapeLabel(quote.error)+'</small>':''))+'</section>';
  }).join('');
- pop(name(key)+' · Civic development','<p><strong>'+s.completed+' / 15 upgrades completed · '+s.active+' building</strong><br>'+treasury(world,key).toLocaleString()+' fictional credits available.</p><p>Develop public services using the nation’s treasury. Projects advance only while world time runs. These are game-only levels, not real national statistics; they have no military effects.</p><div class="civicCards" id="civicCards">'+cards+'</div><p id="civicStatus" role="status"></p>'+btn('civicContinue','Return to running world',true) +btn('civicPlan','Plan multiple upgrades')+btn('civicHistory','Project history')+btn('civicWorld','World development')+btn('civicBack','Back to country'));
+ pop(name(key)+' · Civic development','<p><strong>'+s.completed+' / 15 upgrades completed · '+s.active+' building</strong><br>'+treasury(world,key).toLocaleString()+' fictional credits available.</p><p>Develop public services using the nation’s treasury. Projects advance only while world time runs. These are game-only levels, not real national statistics; they have no military effects.</p><div class="civicCards" id="civicCards">'+cards+'</div><p id="civicStatus" role="status"></p>'+btn('civicContinue','Return to running world',true) +btn('civicPlan','Plan multiple upgrades')+btn('civicHistory','Project history')+btn('civicWorld','World development')+(fromQueue?btn('civicQueueReturn','Back to construction queue',true):'')+btn('civicBack','Back to country'));
  $('civicCards').onclick=e=>{
   const start=e.target.closest('[data-civic-start]'),cancel=e.target.closest('[data-civic-cancel]');
   if(!start&&!cancel)return;
   const type=(start?start.dataset.civicStart:cancel.dataset.civicCancel);
   const result=start?startCivicProject(world,key,type):cancelCivicProject(world,key,type);
   if(result){$('civicStatus').textContent=result;return;}
-  save();invalidate();civicMenu(key);$('civicStatus').textContent=start?'Project funded. Resume the world to build.':'Project cancelled; unspent credits returned.';
+  save();invalidate();civicMenu(key,fromQueue);$('civicStatus').textContent=start?'Project funded. Resume the world to build.':'Project cancelled; unspent credits returned.';
  };
  $('civicBack').onclick=()=>inspectNation(key);$('civicWorld').onclick=civicDashboardMenu;
- $('civicHistory').onclick=()=>timelineMenu(key,'civic',()=>civicMenu(key));
- $('civicPlan').onclick=()=>civicPlanMenu(key);
+ if(fromQueue)$('civicQueueReturn').onclick=civicConstructionMenu;
+ $('civicHistory').onclick=()=>timelineMenu(key,'civic',()=>civicMenu(key,fromQueue));
+ $('civicPlan').onclick=()=>civicPlanMenu(key,fromQueue);
  $('civicContinue').onclick=()=>{close();if(!playing)toggle();};
 }
 // Preview simultaneous civilian upgrades using the existing project rules.
@@ -579,8 +580,8 @@ function fundCivicPlan(w,key,types){
  for(const row of plan.rows){const error=startCivicProject(w,plan.root,row.type);if(error)throw new Error(error);}
  return '';
 }
-function civicPlanMenu(key){
- key=owner(key);if(!key){civicDashboardMenu();return;}
+function civicPlanMenu(key,fromQueue=false){
+ key=owner(key);if(!key){(fromQueue?civicConstructionMenu:civicDashboardMenu)();return;}
  const choices=Object.entries(CIVIC_TYPES).map(([type,def])=>{
   const row=civicPreview(world,key,type);
   return '<section class="civicCard"><label><input type="checkbox" data-plan-type="'+type+'" '+(row.error?'disabled':'')+'> '+escapeLabel(def.label)+'</label><small>'+escapeLabel(row.error||('Level '+row.level+' · '+row.cost.toLocaleString()+' credits · '+row.duration+' world seconds'))+'</small></section>';
@@ -593,8 +594,8 @@ function civicPlanMenu(key){
   $('civicPlanFund').disabled=Boolean(p.error);
  }
  $('civicPlanChoices').onchange=refresh;
- $('civicPlanFund').onclick=()=>{const error=fundCivicPlan(world,key,selected());if(error){refresh();return;}save();invalidate();civicMenu(key);$('civicStatus').textContent='Selected upgrades funded. Resume the world to build.';};
- $('civicPlanBack').onclick=()=>civicMenu(key);refresh();
+ $('civicPlanFund').onclick=()=>{const error=fundCivicPlan(world,key,selected());if(error){refresh();return;}save();invalidate();civicMenu(key,fromQueue);$('civicStatus').textContent='Selected upgrades funded. Resume the world to build.';};
+ $('civicPlanBack').onclick=()=>civicMenu(key,fromQueue);refresh();
 }
 // Compare two sovereigns using only fictional civic and treasury state.
 function civicCompareData(w,a,b){
@@ -672,17 +673,21 @@ function civicConstructionCsv(rows,time){
  const header='world_time,country_code,country,service,level,percent_complete,world_seconds_remaining,funded_credits,unspent_credits\r\n';
  return header+rows.map(r=>[time,r.key,r.name,r.label,r.level,r.progress,Math.ceil(r.remaining),r.funded,r.unspent].map(cell).join(',')).join('\r\n')+(rows.length?'\r\n':'');
 }
+// Remember only the current tab's queue filters, never the world save.
+let constructionBrowseState={query:'',service:'all',sort:'soon',page:0};
 function civicConstructionMenu(){
- pop('Construction queue','<p>Track funded civilian projects across the world. World time pauses in this panel.</p><input id="constructionQuery" type="search" placeholder="Find a country" aria-label="Find a country"><div class="ledgerFilters"><label>Service<select id="constructionService"><option value="all">All services</option>'+Object.entries(CIVIC_TYPES).map(([type,def])=>'<option value="'+type+'">'+escapeLabel(def.label)+'</option>').join('')+'</select></label><label>Sort<select id="constructionSort"><option value="soon">Finishes soonest</option><option value="funded">Most funded</option><option value="unspent">Most unspent</option><option value="name">Country A–Z</option></select></label></div><p id="constructionSummary" role="status"></p><small id="constructionPage" role="status"></small><div class="civicPager"><button type="button" id="constructionPrev">Previous page</button><button type="button" id="constructionNext">Next page</button></div><div id="constructionRows" class="civicCards"></div>'+btn('constructionExport','Export matching projects (.csv)')+'<p id="constructionExportStatus" role="status"></p>'+btn('constructionWatch',watchCivicCompletion?'Cancel completion watch':'Pause at next completion')+btn('constructionReturn','Return to running world',true)+btn('constructionBack','World development'));
- let rows=[],page=0;
- function refresh(){
+ pop('Construction queue','<p>Track funded civilian projects across the world. World time pauses in this panel.</p><input id="constructionQuery" type="search" placeholder="Find a country" aria-label="Find a country"><div class="ledgerFilters"><label>Service<select id="constructionService"><option value="all">All services</option>'+Object.entries(CIVIC_TYPES).map(([type,def])=>'<option value="'+type+'">'+escapeLabel(def.label)+'</option>').join('')+'</select></label><label>Sort<select id="constructionSort"><option value="soon">Finishes soonest</option><option value="funded">Most funded</option><option value="unspent">Most unspent</option><option value="name">Country A–Z</option></select></label></div><p id="constructionSummary" role="status"></p><small id="constructionPage" role="status"></small><div class="civicPager"><button type="button" id="constructionPrev">Previous page</button><button type="button" id="constructionNext">Next page</button></div><div id="constructionRows" class="civicCards"></div>'+btn('constructionReset','Reset queue filters')+btn('constructionExport','Export matching projects (.csv)')+'<p id="constructionExportStatus" role="status"></p>'+btn('constructionWatch',watchCivicCompletion?'Cancel completion watch':'Pause at next completion')+btn('constructionReturn','Return to running world',true)+btn('constructionBack','World development'));
+ let rows=[],page=constructionBrowseState.page;
+ $('constructionQuery').value=constructionBrowseState.query;$('constructionService').value=constructionBrowseState.service;$('constructionSort').value=constructionBrowseState.sort;
+ function refresh(keepPage=false){
   rows=civicConstructionQueue(world,$('constructionQuery').value,$('constructionService').value,$('constructionSort').value);
   $('constructionSummary').textContent=rows.length+' matching projects · '+rows.reduce((n,r)=>n+r.funded,0).toLocaleString()+' credits funded · '+rows.reduce((n,r)=>n+r.unspent,0).toLocaleString()+' unspent (potential refund)';
   $('constructionExport').disabled=!rows.length;$('constructionExportStatus').textContent='';
-  page=0;renderPage();
+  if(keepPage!==true)page=0;renderPage();
  }
  function renderPage(){
   const p=civicPage(rows,page);page=p.current;
+  constructionBrowseState={query:$('constructionQuery').value,service:$('constructionService').value,sort:$('constructionSort').value,page};
   $('constructionPage').textContent=p.total?p.first+'–'+p.last+' of '+p.total+' projects · page '+(page+1)+' / '+p.pages:'0 matching projects';
   $('constructionPrev').disabled=page===0;$('constructionNext').disabled=page+1>=p.pages;
   const nodes=p.rows.map(r=>{
@@ -701,7 +706,8 @@ function civicConstructionMenu(){
  $('constructionService').onchange=$('constructionSort').onchange=refresh;
  $('constructionPrev').onclick=()=>{if(page>0){page--;renderPage()}};
  $('constructionNext').onclick=()=>{if(page+1<Math.ceil(rows.length/CIVIC_PAGE_SIZE)){page++;renderPage()}};
- $('constructionRows').onclick=e=>{const b=e.target.closest('[data-construction-key]');if(b)civicMenu(b.dataset.constructionKey)};
+ $('constructionRows').onclick=e=>{const b=e.target.closest('[data-construction-key]');if(b)civicMenu(b.dataset.constructionKey,true)};
+ $('constructionReset').onclick=()=>{$('constructionQuery').value='';$('constructionService').value='all';$('constructionSort').value='soon';refresh();};
  $('constructionExport').onclick=()=>{
   if(!rows.length)return;
   const url=URL.createObjectURL(new Blob([civicConstructionCsv(rows,world.time)],{type:'text/csv;charset=utf-8'}));
@@ -711,7 +717,7 @@ function civicConstructionMenu(){
  $('constructionWatch').disabled=!watchCivicCompletion&&!civicConstructionQueue(world,'','all','soon').length;
  $('constructionWatch').onclick=()=>{watchCivicCompletion=!watchCivicCompletion;civicConstructionMenu();};
  $('constructionReturn').onclick=()=>{close();if(!playing)toggle()};
- $('constructionBack').onclick=civicDashboardMenu;refresh();
+ $('constructionBack').onclick=civicDashboardMenu;refresh(true);
 }
 // Read-only project-type breakdown of the current sovereign directory.
 function civicServiceRows(rows,service='all',status='all',sort='active'){
