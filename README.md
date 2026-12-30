@@ -1,8 +1,8 @@
 # Atlas Front · World Command
 
-**Forty Studios — v62: Clear City Pins**
+**Forty Studios — v63: City Search Resume**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v62 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v62.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v63 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v63.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
 
@@ -13,6 +13,10 @@ Open Settings in World Command or Skirmish, or Game menu in Campaign.
 Leave the graphics profile and Render scale on Auto to start from the local calibration result. During play, two slow seconds lower the render scale one step. Six healthy seconds restore a step up to the calibrated limit. The lowest automatic scale is 60% before the pixel cap.
 
 Low lag caps the scale at 72% and 1.1 million pixels. Balanced caps it at 86% and 2.1 million pixels. Full uses the graphics profile’s resolution. These choices are saved locally. A manual graphics profile disables automatic scaling. Fixed scale choices still apply. Simulation rules and the number of simulated objects stay the same.
+
+## New in v63
+
+- City Explorer now remembers the search text, mapped country, capitals filter and result page while you visit a city or other menus. Click a pin to reopen the same search. Reset city search clears the filters and returns to the first page; entering through a country profile starts a fresh scoped search and retains its back link. Geographic browsing is session-only and does not change the map, politics or saved simulation.
 
 ## New in v62
 
