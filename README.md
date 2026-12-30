@@ -1,8 +1,8 @@
 # Atlas Front · World Command
 
-**Forty Studios — v73: Construction Queue Navigation**
+**Forty Studios — v74: Civic Comparison Navigation**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v73 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v73.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v74 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v74.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
 
@@ -13,6 +13,10 @@ Open Settings in World Command or Skirmish, or Game menu in Campaign.
 Leave the graphics profile and Render scale on Auto to start from the local calibration result. During play, two slow seconds lower the render scale one step. Six healthy seconds restore a step up to the calibrated limit. The lowest automatic scale is 60% before the pixel cap.
 
 Low lag caps the scale at 72% and 1.1 million pixels. Balanced caps it at 86% and 2.1 million pixels. Full uses the graphics profile’s resolution. These choices are saved locally. A manual graphics profile disables automatic scaling. Fixed scale choices still apply. Simulation rules and the number of simulated objects stay the same.
+
+## New in v74
+
+- Compare civic development remembers both selected countries while you visit their project panels, including budget planning, cancellation, funding and project history. Return straight to the same pair, swap or reset the selections, and see which completed services differ by how many game levels. An unavailable country clears its selection instead of silently switching to another. This is session-only navigation and display; world rules and saves are unchanged.
 
 ## New in v73
 
