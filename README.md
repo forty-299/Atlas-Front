@@ -1,8 +1,8 @@
 # Atlas Front · World Command
 
-**Forty Studios — v74: Civic Comparison Navigation**
+**Forty Studios — v75 · Director**
 
-[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v74 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v74.zip)
+[Play in your browser](https://forty-299.github.io/Atlas-Front/) · [Download v75 for offline play](https://github.com/forty-299/Atlas-Front/raw/refs/heads/main/Atlas-Front-v75.zip)
 
 You are the observer of a fictional political world. Select countries, form alliances, watch events, make peace, or intervene in the sandbox. No nation is your permanent faction.
 
@@ -13,6 +13,14 @@ Open Settings in World Command or Skirmish, or Game menu in Campaign.
 Leave the graphics profile and Render scale on Auto to start from the local calibration result. During play, two slow seconds lower the render scale one step. Six healthy seconds restore a step up to the calibrated limit. The lowest automatic scale is 60% before the pixel cap.
 
 Low lag caps the scale at 72% and 1.1 million pixels. Balanced caps it at 86% and 2.1 million pixels. Full uses the graphics profile’s resolution. These choices are saved locally. A manual graphics profile disables automatic scaling. Fixed scale choices still apply. Simulation rules and the number of simulated objects stay the same.
+
+## New in v75 · Director
+
+In World Command, your current camera is A. The first two saved map views supply B and C. Empty slots default to Europe and East Asia. A camera tour leaves the world save’s original viewpoint intact. Campaign and Skirmish keep their existing controls.
+
+Press **C** or use the camera button to open Director. Drag to frame a view, scroll or pinch to zoom, then choose **Set** beside A, B or C. Drag the timeline to preview the move. **Glide** travels between the shots in 4, 8, 16 or 30 seconds. **Loop** plays the path back and forth.
+
+**Clean take** starts at A with the controls hidden. Tap or press **H** to show them again. **Space** runs or pauses the simulation independently of the camera. **Esc** returns to the original view without rewinding the simulation. Custom shots last for the current scene in this tab. Use a screen recorder to save a video.
 
 ## New in v74
 

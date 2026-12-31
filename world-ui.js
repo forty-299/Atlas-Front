@@ -17,7 +17,7 @@ const btn=(id,text,primary=false)=>'<button id="'+id+'"'+(primary?' class="prima
 function invalidate(){dirty=drawNext=true}
 function save(){
   try{
-    const data={world:packWorld(world),settings,speed,focus,team,tool,picks,next,view,global:view.k<=fitZoom*1.01};
+    const data={world:packWorld(world),settings,speed,focus,team,tool,picks,next,view:directorHome||view,global:(directorHome||view).k<=fitZoom*1.01};
     localStorage.setItem(WORLD_SAVE,JSON.stringify(data));saveOK=true;needSave=false;
   }catch{if(saveOK)notify('Browser storage full · keep this tab open');saveOK=false}
 }
@@ -145,7 +145,7 @@ function begin(){
   const why=canStart(world,...picks);if(why){notify(why);return}
   const s=startConflict(world,...picks,settings.density);
   s.rate=settings.rate;playing=true;lag=0;
-  enter(s,settings.follow);save();beep(195);
+  enter(s,settings.follow&&!directorHome);save();beep(195);
   notify(name(owner(s.codes[0]))+' vs '+name(owner(s.codes[1])));
 }
 function endWar(report){
@@ -1425,5 +1425,260 @@ function loop(now){
   if(needSave&&now-lastSave>5000){save();lastSave=now}
   requestAnimationFrame(loop);
 }
+
+// Forty Studios • Director. The timeline only writes the camera, never a physics tick.
+function mountDirector(a) {
+  const root = document.documentElement;
+  const icon = (path) => '<svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
+  const movie = icon('M3 7h12v11H3z M15 11l6-4v11l-6-4');
+  const button = document.createElement('button');
+  button.id = 'openDirector';
+  button.type = 'button';
+  button.title = 'Director • camera moves (C)';
+  button.setAttribute('aria-label','Open Director camera');
+  button.setAttribute('aria-keyshortcuts','C');
+  button.innerHTML = movie+'<span>Director</span>';
+  if(a.append)document.querySelector(a.at).append(button);
+  else document.querySelector(a.at).before(button);
+  const style = document.createElement('style');
+  style.textContent = `
+    #openDirector{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:${a.color};padding:0 10px;min-height:34px;width:auto;pointer-events:auto;font:600 12px system-ui,sans-serif}
+    #openDirector svg{display:block;flex:none;width:18px;height:18px;fill:none;stroke:currentColor}
+    #openDirector:hover{filter:brightness(1.25);background:#203448}
+    @media(max-width:1130px){#openDirector span{display:none}#openDirector{padding:0 6px;min-width:30px}}
+    ${a.css}
+    html[data-director] #openDirector{visibility:hidden!important}
+    #shotDeck[open]{display:block!important;position:fixed!important;inset:0!important;margin:0!important;box-sizing:border-box;width:100%!important;height:100%!important;max-height:none!important;max-width:none!important;background:transparent!important;border:0!important;outline:none!important;box-shadow:none!important;padding:0!important;overflow:hidden!important;transform:none!important;backdrop-filter:none!important}
+    #shotDeck::backdrop{background:transparent!important;backdrop-filter:none!important}
+  `;
+  document.head.append(style);
+  const dialog = document.createElement('dialog');
+  dialog.id='shotDeck';
+  dialog.setAttribute('aria-label','Camera director');
+  const host=document.createElement('div');
+  dialog.append(host);
+  document.body.append(dialog);
+  const ui=host.attachShadow({mode:'open'});
+  ui.innerHTML=`
+  <style>
+  *{box-sizing:border-box}
+  :host{--hot:${a.color};--edge:#ffffff24;color:#ecf3fa;font:500 13px/1.3 system-ui,sans-serif;letter-spacing:0;text-transform:none;text-align:left;color-scheme:dark}
+  #mat{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none}
+  #mat:active{cursor:grabbing}
+  .bar,footer{position:absolute;left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 24px));background:linear-gradient(140deg,#132334f7,#09111ef7);border:1px solid #a9d6ff38;border-radius:16px;box-shadow:0 8px 28px #0006;backdrop-filter:blur(12px)}
+  .bar{top:max(14px,env(safe-area-inset-top));padding:7px 8px 7px 16px;display:flex;gap:8px;align-items:center}
+  footer{bottom:max(16px,env(safe-area-inset-bottom));padding:13px 15px}
+  b{font-weight:700;font-size:11px;color:var(--hot);letter-spacing:1.7px;display:flex;align-items:center;gap:8px}
+  #state{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#becddd;font-size:12px;margin-left:5px}
+  button,select{border-radius:8px;background:#ffffff09;border:1px solid var(--edge);font:inherit;color:inherit;min-height:36px;padding:0 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;justify-content:center;white-space:nowrap}
+  button:hover,select:hover{background:#ffffff18}
+  select option{background:#142336}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+  button:disabled{opacity:.45;cursor:default}
+  button.active,button[aria-pressed=true]{color:var(--hot);border-color:var(--hot);background:color-mix(in srgb,var(--hot) 10%,transparent)}
+  #go{color:#081725;background:var(--hot);font-weight:750;min-width:104px}
+  #go:hover{filter:brightness(1.08)}
+  #close,#hide{padding:0 9px}
+  .keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .cue{display:flex;gap:3px}
+  .cue button:first-child{flex:1;min-width:0;justify-content:flex-start;gap:9px}
+  .cue strong{font:700 12px ui-monospace,monospace;color:var(--hot)}
+  .cue span{overflow:hidden;text-overflow:ellipsis;font-size:12px}
+  .cue button:last-child{font-size:11px;padding:0 9px;color:#c4d6e9}
+  #rail{width:100%;margin:9px 0;display:block;height:18px;accent-color:var(--hot);cursor:ew-resize}
+  .row{display:flex;align-items:center;gap:7px}
+   #resetShots{font-size:18px;padding:0 8px}output{font:12px ui-monospace,monospace;color:var(--hot);margin-left:auto;font-variant-numeric:tabular-nums}
+  #tip{font-size:12px;color:#b4c6d9;display:block;text-align:center;margin:10px 0 0}
+  .bare .bar,.bare footer{display:none}
+  .bare #mat{cursor:none}
+  @media(max-width:630px){.keys{gap:5px}.cue{gap:2px}.cue button:first-child{padding:0 4px;gap:5px;justify-content:center}.cue button:last-child{padding:0 6px}.row{gap:5px}#go{min-width:68px}button,select{padding:0 7px;font-size:12px}footer{padding:10px}.bar{padding-left:10px;gap:6px}output{display:none}#take{margin-left:auto}#tip{font-size:11px}.cue span{display:none}#state{font-size:11px}b{letter-spacing:1px}b svg{display:none}}
+  @media(max-width:460px){.row{display:grid;grid-template-columns:1fr 1fr 1fr 36px}#take{grid-column:1/5;width:100%}#state{display:none}b{margin-right:auto}}
+  @media(max-height:500px){.bar{top:6px;padding:4px 8px}footer{bottom:6px;padding:7px 10px}#tip{display:none}#rail{margin:3px 0}button,select{min-height:30px}}
+  </style>
+  <div id="deck">
+    <div id="mat"></div>
+    <div class="bar">
+      <b>${movie} DIRECTOR</b><span id="state"></span>
+      <button id="sim" title="Play or pause the simulation (Space)"></button>
+      <button id="hide" aria-label="Hide controls" title="Hide controls (H). Tap to return.">${icon('M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5')}</button>
+      <button id="close" aria-label="Exit Director" title="Restore original camera (Esc)">${icon('M6 6l12 12M6 18L18 6')}</button>
+    </div>
+    <footer>
+      <div class="keys">${['A','B','C'].map((id,i)=>`<div class="cue"><button id="cue${i}" title="Go to shot ${id} (${i+1})"><strong>${id}</strong><span></span></button><button id="set${i}" aria-label="Set shot ${id}" title="Replace shot ${id} with this angle">Set</button></div>`).join('')}</div>
+      <input id="rail" type="range" min="0" max="1000" value="0" aria-label="Camera path position">
+      <div class="row">
+        <button id="go">Glide</button>
+        <select id="duration" aria-label="Full glide duration"><option value="4">4 sec</option><option value="8" selected>8 sec</option><option value="16">16 sec</option><option value="30">30 sec</option></select>
+        <button id="loop" aria-pressed="false" title="Glide back and forth">Loop</button>
+        <button id="resetShots" aria-label="Restore preset shots" title="Restore preset shots">↺</button>
+        <output id="elapsed"></output>
+        <button id="take" title="Start from A with controls hidden. Tap or press H to return.">${movie} Clean take</button>
+      </div>
+      <span id="tip" role="status"></span>
+    </footer>
+  </div>`;
+  const get=id=>ui.getElementById(id);
+  const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
+  const mat=get('mat'),rail=get('rail');
+  const tip=(a.orbit?'Drag to orbit':'Drag to pan')+' · Scroll or pinch to zoom · Set saves the view · Tap or H restores controls';
+  let shots,original,key,t=0,moving=false,sign=1,previous=0,loop=false,free=false,raf;
+  const fingers=new Map();
+  const label=i=>get('cue'+i).querySelector('span');
+  const bare=on=>{get('deck').classList.toggle('bare',on);if(on)dialog.focus()};
+  function refresh(){
+    for(let i=0;i<3;i++)get('cue'+i).classList.toggle('active',!free&&t===i/2);
+    get('go').textContent=moving?'Stop':(t===1||free?'Replay':'Glide');
+    get('tip').textContent=tip;
+    sync();
+  }
+  function sync(){
+    const len=+get('duration').value;
+    const str=(t*len).toFixed(1)+' / '+len+' s';
+    if(get('elapsed').textContent!==str)get('elapsed').textContent=str;
+    if(+rail.value!==Math.round(1000*t))rail.value=Math.round(1000*t);
+    const sim=a.playing()?'Pause sim':'Run sim';
+    if(get('sim').textContent!==sim)get('sim').textContent=sim;
+    const disabled=document.getElementById('play').disabled;
+    if(get('sim').disabled!==disabled)get('sim').disabled=disabled;
+  }
+  function drawPath(){
+    const i=t<.5?0:1, f=t*2-i, q=f*f*(3-2*f);
+    const p=a.resolve(shots[i]),end=a.resolve(shots[i+1]);
+    const delta=end[0]-p[0];
+    const dx=a.orbit?Math.atan2(Math.sin(delta),Math.cos(delta)):delta;
+    a.write([p[0]+dx*q,p[1]+(end[1]-p[1])*q,p[2]*Math.pow(end[2]/p[2],q)]);
+  }
+  function seek(value){
+    moving=false;sign=1;free=false;t=clamp(value,0,1);drawPath();refresh();
+  }
+  function run(restart){
+    if(!restart&&moving){moving=false;refresh();return}
+    if(restart||free||t===1)seek(0);
+    previous=performance.now();moving=true;refresh();
+    for(let i=0;i<3;i++)get('cue'+i).classList.remove('active');
+  }
+  function tick(now){
+    if(!dialog.open)return;
+    if(a.interrupted?.()||key!==a.key()){exit();return}
+    const travelling=moving;
+    if(moving){
+      t+=sign*Math.max(0,now-previous)/(1000*+get('duration').value);
+      if(t>=1||t<=0&&sign<0){
+        t=clamp(t,0,1);
+        if(loop)sign=-sign;else{moving=false;sign=1;refresh()}
+      }
+    }
+    if(travelling||!free&&a.track)drawPath();
+    sync();previous=now;
+    raf=requestAnimationFrame(tick);
+  }
+  function open(){
+    if(dialog.open||document.querySelector('dialog[open]')||!a.ready())return;
+    original=a.read();
+    const same=key===a.key()&&shots;
+    key=a.key();
+    shots=a.presets(original).map((shot,i)=>same&&shots[i].custom?shots[i]:shot);
+    root.setAttribute('data-director','');
+    dialog.showModal();
+    a.enter();
+    for(let i=0;i<3;i++)label(i).textContent=shots[i].name;
+    get('state').textContent=a.name;
+    seek(0);bare(false);get('go').focus({preventScroll:true});
+    raf=requestAnimationFrame(tick);
+  }
+  function exit(){
+    if(!dialog.open)return;
+    moving=false;fingers.clear();cancelAnimationFrame(raf);
+    root.removeAttribute('data-director');
+    dialog.close();
+    if(key===a.key())a.write(original);
+    a.leave();
+  }
+  button.onclick=open;
+  dialog.oncancel=e=>{e.preventDefault();exit()};
+  get('close').onclick=exit;
+  get('sim').onclick=()=>{document.getElementById('play').click();sync()};
+  get('loop').onclick=()=>{loop=!loop;get('loop').setAttribute('aria-pressed',String(loop));if(!loop)sign=1};
+  get('resetShots').onclick=()=>{
+    shots=a.presets(original);
+    for(let i=0;i<3;i++)label(i).textContent=shots[i].name;
+    seek(0);
+    get('tip').textContent='Preset shots restored.';
+  };
+  get('go').onclick=()=>run(false);
+  get('hide').onclick=()=>bare(true);
+  get('take').onclick=()=>{run(true);bare(true)};
+  rail.oninput=()=>seek(+rail.value/1000);
+  for(let i=0;i<3;i++){
+    get('cue'+i).onclick=()=>seek(i/2);
+    get('set'+i).onclick=()=>{
+      shots[i]={name:'Custom',pose:a.read(),custom:true};
+      label(i).textContent=shots[i].name;
+      seek(i/2);get('tip').textContent='Shot '+('ABC'[i])+' saved for this scene. Choose Clean take to play from A.';
+    };
+  }
+  function adjust(dx,dy,zoom){
+    free=true;moving=false;
+    a.adjust(dx,dy,zoom);refresh();
+  }
+  const span=()=>{const [p,q]=fingers.values();return q?Math.hypot(p.x-q.x,p.y-q.y):0};
+  mat.onpointerdown=e=>{
+    if(get('deck').classList.contains('bare')){bare(false);return}
+    mat.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  };
+  mat.onpointermove=e=>{
+    const p=fingers.get(e.pointerId);if(!p)return;
+    const old=span(),dx=e.clientX-p.x,dy=e.clientY-p.y;
+    p.x=e.clientX;p.y=e.clientY;
+    if(fingers.size===1)adjust(dx,dy,1);
+    else if(old>2&&span()>2)adjust(0,0,span()/old);
+  };
+  mat.onlostpointercapture=mat.onpointercancel=mat.onpointerup=e=>fingers.delete(e.pointerId);
+  mat.addEventListener('wheel',e=>{e.preventDefault();adjust(0,0,Math.exp(-clamp(e.deltaY,-200,200)*.0018))},{passive:false});
+  window.addEventListener('keydown',e=>{
+    if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
+    const k=e.key.toLowerCase();
+    if(!dialog.open){
+      if(k!=='c'||e.repeat||e.target.closest?.('input,select,textarea,[contenteditable]')||!a.ready()||document.querySelector('dialog[open]'))return;
+      e.preventDefault();e.stopImmediatePropagation();open();return;
+    }
+    if(!['escape','c','h',' ','1','2','3','g','+','-','=','home','r'].includes(k))return;
+    e.stopImmediatePropagation();
+    if(!['escape','c','h',' ','1','2','3','g'].includes(k))return;
+    e.preventDefault();if(e.repeat)return;
+    if(k==='escape'||k==='c')exit();
+    else if(k==='h')bare(!get('deck').classList.contains('bare'));
+    else if(k===' ')get('sim').click();
+    else if(k==='g')run(false);
+    else seek((Number(k)-1)/2);
+  },true);
+  document.addEventListener('visibilitychange',()=>{if(dialog.open&&document.hidden){moving=false;bare(false);refresh()}});
+}
+
+
+let directorHome=null;
+mountDirector({
+  at:'#wars',name:'Atlas Front',color:'#ffcf7a',
+  css:`
+    html[data-director] body>:not(#shotDeck,#map,#countryLabels,#signature,.vignette){visibility:hidden!important}
+    #head #openDirector{background:#ffffff08;border:1px solid #ffffff22;border-radius:8px}
+    @media(max-width:680px){#head #openDirector{padding:0 4px;min-width:28px}}
+  `,
+  key:()=>world,playing:()=>playing,ready:()=>!modal,interrupted:()=>modal,
+  enter:()=>{directorHome={...view};invalidate()},leave:()=>{directorHome=null;invalidate()},
+  read:()=>[view.x,view.y,view.k/fitZoom],
+  write:([x,y,k])=>{view={x,y,k:k*fitZoom};boundView();invalidate()},
+  adjust(dx,dy,factor){
+    view.x-=dx/view.k;view.y-=dy/view.k;view.k*=factor;boundView();invalidate();
+  },
+  presets(pose){
+    const saved=readMapViews();
+    const use=(i,fallback)=>saved[i]?{name:saved[i].label,pose:saved[i].global?[1,-25,1]:[saved[i].x,saved[i].y,saved[i].k/fitZoom]}:fallback;
+    return [{name:'Start',pose},use(0,{name:'Europe',pose:[13,-48,4.3]}),use(1,{name:'East Asia',pose:[113,-34,3.2]})];
+  },
+  resolve:shot=>shot.pose
+});
+
 initGeometry();const customView=load();hud();resize();if(!customView)fullView();draw();
 document.fonts.ready.then(invalidate);requestAnimationFrame(loop);
